@@ -2,16 +2,16 @@
 # Directory ownership for Team 10. GitHub requests a review from the owner of every path a PR touches.
 # The LAST matching pattern wins, so specific paths come after general ones.
 #
-# Still placeholders: @member3-gh, @member5-gh, @member6-gh. Replace them with the real
-# GitHub usernames once known (and in the table in CONTRIBUTING.md). Each owner must be a
-# repo collaborator with write access, or GitHub ignores the entry.
+# Keep this file and the ownership table in CONTRIBUTING.md in sync. Each owner must be a repo
+# collaborator with write access, or GitHub ignores the entry. A new top-level folder with no
+# entry here falls under the default owner below, so add a line for it.
 
 # ---------- Default: repo-wide files belong to Member 1 (repo + integration lead) ----------
 *                                   @ChaitanyaUppalapati
 
 # ---------- Shared contracts (any change must be approved by BOTH Member 1 and Member 5) ----------
-/src/casmi/interfaces.py            @ChaitanyaUppalapati @member5-gh
-/tests/test_interfaces.py           @ChaitanyaUppalapati @member5-gh
+/src/casmi/interfaces.py            @ChaitanyaUppalapati @SrilakshmiNarayanaMurthy
+/tests/test_interfaces.py           @ChaitanyaUppalapati @SrilakshmiNarayanaMurthy
 
 # ---------- Docs owned by Member 2 ----------
 /README.md                          @Ashley96yy @ChaitanyaUppalapati
@@ -35,9 +35,9 @@
 /models/spectrum_cnn/               @Ashley96yy
 
 # ---------- Member 3: baselines B1 / B2, spectrum encoders ----------
-/baselines/b1_mass_only/            @member3-gh
-/baselines/b2_library_search/       @member3-gh
-/models/spectrum_encoders/          @member3-gh
+/baselines/b1_mass_only/            @nithyaanantharamanGIT
+/baselines/b2_library_search/       @nithyaanantharamanGIT
+/models/spectrum_encoders/          @nithyaanantharamanGIT
 
 # ---------- Member 4: candidate databases (COCONUT, PubChem), spectrum+formula models ----------
 /src/casmi/candidates/              @ArpanaSinghSJSU
@@ -45,23 +45,24 @@
 /models/spectrum_formula/           @ArpanaSinghSJSU
 
 # ---------- Member 5: evaluation, validation split, rerankers, B3, final selection ----------
-/data/splits/                       @member5-gh
-/src/casmi/evaluation/              @member5-gh
-/tests/evaluation/                  @member5-gh
-/baselines/b3_integrated/           @member5-gh
-/models/rerankers/                  @member5-gh
-/docs/ablations/                    @member5-gh
+/data/splits/                       @SrilakshmiNarayanaMurthy
+/src/casmi/evaluation/              @SrilakshmiNarayanaMurthy
+/tests/evaluation/                  @SrilakshmiNarayanaMurthy
+/baselines/b3_integrated/           @SrilakshmiNarayanaMurthy
+/models/rerankers/                  @SrilakshmiNarayanaMurthy
+/docs/ablations/                    @SrilakshmiNarayanaMurthy
 
 # ---------- Member 6: submission, Kaggle offline notebook, runtime, compact models ----------
-/src/casmi/submission/              @member6-gh
-/tests/submission/                  @member6-gh
-/baselines/b0_placeholder/          @member6-gh
-/kaggle/                            @member6-gh
+/src/casmi/submission/              @zohebwaghu
+/tests/submission/                  @zohebwaghu
+/baselines/b0_placeholder/          @zohebwaghu
+/kaggle/                            @zohebwaghu
 # COCONUT Kaggle Dataset belongs to Member 4 (must come after /kaggle/ above)
 /kaggle/datasets/coconut/           @ArpanaSinghSJSU
-/models/compact/                    @member6-gh
-/experiments/leaderboard/           @member6-gh
-/docs/runtime_report.md             @member6-gh
+/models/compact/                    @zohebwaghu
+/experiments/leaderboard/           @zohebwaghu
+/docs/runtime_report.md             @zohebwaghu
+/solo/                              @zohebwaghu
 
 # ---------- Member 7: pooling models, error analysis, report ----------
 /models/spectra_pooling/            @rahulmohannett
@@ -75,4 +76,4 @@
 /slides/                            @aswin215
 
 # ---------- Shared, append-only: every member adds their own experiment entries ----------
-/experiments/entries/               @ChaitanyaUppalapati @Ashley96yy @member3-gh @ArpanaSinghSJSU @member5-gh @member6-gh @rahulmohannett @aswin215
+/experiments/entries/               @ChaitanyaUppalapati @Ashley96yy @nithyaanantharamanGIT @ArpanaSinghSJSU @SrilakshmiNarayanaMurthy @zohebwaghu @rahulmohannett @aswin215
