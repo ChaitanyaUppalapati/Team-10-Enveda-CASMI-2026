@@ -14,6 +14,8 @@ always has 25 guesses per molecule.
 """
 
 import argparse
+import json
+import resource
 import sys
 import time
 from pathlib import Path
@@ -46,10 +48,17 @@ def main() -> None:
     ap.add_argument("--test", type=Path, required=True)
     ap.add_argument("--artifacts", type=Path, required=True)
     ap.add_argument("--out", type=Path, default=Path("submission.csv"))
+    ap.add_argument("--device", default=None, help="cpu / cuda / mps (default: best available)")
     a = ap.parse_args()
     t0 = time.time()
     stamp = lambda msg: print(f"[{(time.time() - t0) / 60:6.1f}m] {msg}", flush=True)  # noqa: E731
-    device = get_device()
+    device = torch.device(a.device) if a.device else get_device()
+    timings, last = {}, [time.time()]
+
+    def stage(name):
+        now = time.time()
+        timings[name] = round(now - last[0], 2)
+        last[0] = now
     art = a.artifacts
 
     pool = Pool.from_table(pd.read_parquet(art / "pool.parquet"))
@@ -64,7 +73,8 @@ def main() -> None:
     import lightgbm as lgb
 
     ranker = lgb.Booster(model_file=str(art / "ranker.txt"))
-    stamp(f"loaded pool {len(pool.table):,}, library {lib.matrix.shape[0]:,}, {len(models)} S3 model(s)")
+    stage("load_artifacts")
+    stamp(f"loaded pool {len(pool.table):,}, library {lib.matrix.shape[0]:,}, {len(models)} S3 model(s) on {device}")
 
     test = pq.read_table(a.test).to_pandas()
     test["neutral_mass"] = neutral_mass(test.precursor_mz.to_numpy(), test.adduct.to_numpy())
@@ -72,9 +82,11 @@ def main() -> None:
     Q = table_to_csr(pq.read_table(a.test, columns=["ms2_mzs", "ms2_normalized_intensities"]),
                      test.precursor_mz.to_numpy())
     prec, feats = query_features(test)
+    stage("read_and_bin_test")
     rows = np.arange(len(test))
     logits = np.mean([predict(m, Q, rows, prec, feats, device) for m in models], axis=0)
     modes = (test.ionization_mode.to_numpy() == "positive").astype(np.int8)
+    stage("s3_inference")
     stamp(f"test: {test.molecule_id.nunique()} molecules, {len(test)} spectra")
 
     smiles_of = dict(zip(pool.table.key, pool.table.smiles, strict=True))
@@ -92,9 +104,16 @@ def main() -> None:
                     if len(ranked) >= TOP_K:
                         break
         out[mol] = [smiles_of[k] for k in ranked[:TOP_K]]
+    stage("candidates_features_rerank")
     sub = write_submission(out, test.molecule_id.unique(), a.out)
+    stage("write_submission")
     n_full = int((sub.smiles.str.count(";") + 1 == TOP_K).sum())
-    stamp(f"wrote {a.out}: {len(sub)} molecules, {n_full} with {TOP_K} guesses")
+    rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    peak_gb = rss / (1e9 if sys.platform == "darwin" else 1e6)  # bytes on macOS, KiB on Linux
+    report = {"device": str(device), "molecules": int(len(sub)), "spectra": int(len(test)), "full_25": n_full,
+              "seconds": timings, "total_seconds": round(time.time() - t0, 2), "peak_rss_gb": round(peak_gb, 2)}
+    a.out.with_suffix(".timings.json").write_text(json.dumps(report, indent=2))
+    stamp(f"wrote {a.out}: {len(sub)} molecules, {n_full} with {TOP_K} guesses | {json.dumps(report)}")
 
 
 if __name__ == "__main__":
