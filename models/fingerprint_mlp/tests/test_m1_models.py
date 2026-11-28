@@ -1,0 +1,154 @@
+"""Member 1 checks for common/m1_models.py on synthetic data (no competition data, no RDKit).
+
+Run with: pytest models/fingerprint_mlp/tests -q
+"""
+
+import importlib.util
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+
+torch = pytest.importorskip("torch")
+
+HERE = Path(__file__).resolve().parent
+_spec = importlib.util.spec_from_file_location("member1_m1_models", HERE.parent / "common" / "m1_models.py")
+m1 = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(m1)
+
+
+def _spectra(n=6, p=10, seed=0):
+    rng = np.random.default_rng(seed)
+    mz = np.sort(rng.uniform(50, 400, size=(n, p)), axis=1).astype(np.float32)
+    inten = rng.uniform(0.01, 1, size=(n, p)).astype(np.float32)
+    inten[:, -3:] = 0  # padding
+    mz[:, -3:] = 0
+    prec = (mz.max(1) + 30).astype(np.float32)
+    return mz, inten, prec
+
+
+def test_features_channels():
+    feats = m1.SpectrumFeatures(n_bins=500, nl_bins=200)
+    mz = torch.tensor([[100.25, 150.75, 0.0]])
+    inten = torch.tensor([[1.0, 0.25, 0.0]])
+    x = feats(mz, inten, torch.tensor([200.0]))
+    assert x.shape == (1, 2 * 500 + 2 * 200)
+    frag, frag_d = x[0, :500], x[0, 500:1000]
+    assert frag[100] == pytest.approx(1.0) and frag[150] == pytest.approx(0.5)  # sqrt-scaled
+    assert frag_d[100] == pytest.approx(0.25, abs=1e-5) and frag_d[150] == pytest.approx(0.75, abs=1e-5)
+    nl, nl_d = x[0, 1000:1200], x[0, 1200:]
+    assert nl[99] == pytest.approx(1.0) and nl_d[99] == pytest.approx(0.75, abs=1e-4)  # 200 - 100.25 = 99.75
+    assert frag.sum() == pytest.approx(1.5)  # the padding peak contributes nothing
+
+
+def test_fingerprint_mlp_matches_team_signature():
+    mz, inten, prec = _spectra()
+    model = m1.FingerprintMLP(n_bins=500, nl_bins=200, width=64, depth=2)
+    out = model(torch.as_tensor(mz), torch.as_tensor(inten), torch.as_tensor(prec),
+                torch.zeros(len(mz), dtype=torch.long))
+    assert out.shape == (len(mz), m1.FP_BITS)
+    assert torch.isfinite(out).all()
+
+
+def test_condition_matrix():
+    c = m1.condition_matrix([20.0, np.nan], ["timsTOF", "Orbitrap"], ["positive", "negative"])
+    assert np.allclose(c, [[0.2, 0.0, 1.0, 1.0], [0.0, 1.0, 0.0, 0.0]])
+
+
+def test_film_is_identity_at_init_and_pool_is_mean():
+    mz, inten, prec = _spectra()
+    model = m1.ConditionedRetriever(n_bins=500, nl_bins=200, width=32, depth=2, emb=16).eval()
+    args = (torch.as_tensor(mz), torch.as_tensor(inten), torch.as_tensor(prec), torch.zeros(len(mz), dtype=torch.long))
+    a = model.spectra(*args, torch.zeros(len(mz), 4))
+    b = model.spectra(*args, torch.ones(len(mz), 4))
+    assert torch.allclose(a, b)  # zero-initialised FiLM ignores the conditions until trained
+    h, mask = m1.pad([np.array([0, 1, 2]), np.array([3])], a)
+    pooled = model.pool(h, mask)
+    assert torch.allclose(pooled[0], a[:3].mean(0), atol=1e-5)
+    assert torch.allclose(pooled[1], a[3], atol=1e-5)
+
+
+def test_negatives_stay_in_window_and_skip_positive():
+    rng = np.random.default_rng(0)
+    neg = m1.sample_negatives(rng, pos=[5, 0], lo=[3, 0], hi=[9, 1], n_neg=50, n_pool=100)
+    assert ((neg[0] >= 3) & (neg[0] < 9) & (neg[0] != 5)).all()
+    assert (neg[1] != 0).all()  # empty window -> random structures, never the positive
+
+
+def test_bernoulli_loglik_prefers_matching_bits():
+    p = np.array([0.9, 0.9, 0.1, 0.1])
+    cands = np.array([[1, 1, 0, 0], [0, 0, 1, 1], [1, 0, 0, 0]])
+    ll = m1.bernoulli_loglik(p, cands)
+    assert ll[0] > ll[2] > ll[1]
+
+
+def test_window_scores_and_fusion():
+    pool_mass = np.array([100.0, 100.0005, 200.0, 200.001, 300.0])
+    pool_fp = np.packbits(np.eye(5, m1.FP_BITS, dtype=np.uint8), axis=1)
+    masses = pd.Series([100.0002, 200.0005], index=["a", "b"])
+    probs = np.full((2, m1.FP_BITS), 0.01)
+    probs[0, 1], probs[1, 2] = 0.99, 0.99
+    w = m1.window_loglik(pool_fp, pool_mass, masses, probs, ppm=10)
+    assert list(w["a"][0]) == [0, 1] and w["a"][1].argmax() == 1
+    assert list(w["b"][0]) == [2, 3] and w["b"][1].argmax() == 0
+    fused = m1.zfuse([w, w], [1.0, 0.0])
+    assert np.allclose(fused["a"][1], (w["a"][1] - w["a"][1].mean()) / (w["a"][1].std() + 1e-6))
+
+
+def test_lineup_features():
+    f = m1.lineup_features("m2", [0.2, 0.9, 0.5], ["C6H6", "C6H6", "C7H8"])
+    assert list(f.columns) == m1.feature_names("m2")
+    assert f.m2_rank.tolist() == [3.0, 1.0, 2.0]
+    assert f.m2_iso_gap.tolist() == pytest.approx([-0.7, 0.0, 0.0])
+
+
+def test_retriever_learns_toy_task():
+    """Four structures with distinct masses and spectra: a few steps must lift MRR above chance."""
+    rng = np.random.default_rng(0)
+    n_struct, per = 4, 6
+    pool_mass = np.array([100.0, 150.0, 200.0, 250.0])
+    bits = np.zeros((n_struct, m1.FP_BITS), dtype=np.uint8)
+    for i in range(n_struct):
+        bits[i, i * 50:(i + 1) * 50] = 1
+    pool_fp = np.packbits(bits, axis=1)
+    mz = np.zeros((n_struct * per, 8), np.float32)
+    inten = np.zeros_like(mz)
+    for i in range(n_struct):
+        for j in range(per):
+            r = i * per + j
+            mz[r, :4] = 50 + 20 * i + np.arange(4) * 7 + rng.normal(0, 0.01, 4)
+            inten[r, :4] = rng.uniform(0.5, 1, 4)
+    spec = {"mz": mz, "intensity": inten, "precursor": np.repeat(pool_mass + 1.007, per).astype(np.float32),
+            "adduct": np.zeros(len(mz), np.int64), "cond": np.zeros((len(mz), 4), np.float32)}
+    keys = [f"k{i}" for i in range(n_struct)]
+    groups = {k: np.arange(i * per, (i + 1) * per) for i, k in enumerate(keys)}
+    model = m1.ConditionedRetriever(n_bins=300, nl_bins=100, width=64, depth=2, emb=32, dropout=0.0)
+
+    def score(mdl):
+        H = m1.spectrum_vectors(mdl, spec["mz"], spec["intensity"], spec["precursor"], spec["adduct"], spec["cond"],
+                                "cpu")
+        q = m1.query_vectors(mdl, [groups[k] for k in keys], H, "cpu")
+        _, mat = m1.molecule_vectors(mdl, pool_fp, np.arange(n_struct), "cpu")
+        sims = q @ mat.T
+        ranks = (sims > np.diag(sims)[:, None]).sum(1) + 1
+        return float((1.0 / ranks).mean())
+
+    model, hist = m1.train_retriever(model, spec, groups, keys, {k: i for i, k in enumerate(keys)}, pool_fp, pool_mass,
+                                     "cpu", epochs=60, batch=4, n_neg=2, lr=2e-3, ppm=10.0, max_minutes=5,
+                                     score_fn=score, log=lambda r: None)
+    assert hist.val_mrr.max() > 0.75  # chance is about 0.52
+
+
+def test_read_row_columns(tmp_path):
+    pa = pytest.importorskip("pyarrow")
+    pq = pytest.importorskip("pyarrow.parquet")
+    table = pa.table({"collision_energy_ev": [[10.0, 30.0], [], None, [40.0]],
+                      "instrument_type": ["timsTOF", "Orbitrap", "QTOF", "timsTOF"]})
+    path = tmp_path / "t.parquet"
+    pq.write_table(table, path, row_group_size=2)
+    out = m1.read_row_columns(path, [3, 0, 2], ["collision_energy_ev", "instrument_type", "missing_col"])
+    ce = pd.to_numeric(pd.Series(out["collision_energy_ev"]), errors="coerce").to_numpy()
+    assert ce[0] == 40.0 and ce[1] == 20.0 and np.isnan(ce[2])
+    assert list(out["instrument_type"]) == ["timsTOF", "timsTOF", "QTOF"]
+    assert pd.isna(out["missing_col"]).all()
