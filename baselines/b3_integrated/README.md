@@ -1,6 +1,6 @@
 # B3 validation experiment
 
-Member 5 · `baselines.b3_integrated`
+**Owner:** Member 5 · `baselines.b3_integrated`
 
 B3 extends the original B2 candidate lists with mass/adduct-matched COCONUT candidates. The residual MLP predicts Morgan fingerprints from spectra. LightGBM LambdaRank uses fingerprint similarity together with B2 similarity, mass error, and reference count.
 
