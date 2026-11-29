@@ -318,19 +318,21 @@ try:
     for n in M1_USE:
         M1_FEATS += m1.feature_names(f"{n}_sim") + m1.feature_names(f"{n}_ll")
 
-    # go/no-go gates 1, 2, 4 (gate 3 is the reranker rule, gate 5 the final cell)
-    ref = baseline or best_arm
-    lo_ci = STAND[best_arm]["np_R_ci"][0]
-    GATES["1_np_R"] = {"value": STAND[best_arm]["np_R"], "ci": STAND[best_arm]["np_R_ci"],
-                       "baseline": STAND[ref]["np_R"] if baseline else None,
-                       "pass": bool(STAND[best_arm]["np_R"] >= 0.55 and (baseline is None
-                                                                        or lo_ci > STAND[ref]["np_R"]))}
-    syn = {n: m3_metrics(demote_syn(val_rank[n])) for n in {best_arm, ref}}
+    # go/no-go gates 1, 2, 4 (gate 3 is the reranker rule, gate 5 the final cell), judged on the model actually used:
+    # an Arch 3 arm against the baseline, or (amendment B1) the flag-off Arch 2 v1 against v1 as trained
+    cand = M1_USE[0] if M1_USE == ["v1_flag_off"] else best_arm
+    ref = "v1_as_trained" if cand == "v1_flag_off" else (baseline or best_arm)
+    has_ref = ref in STAND and ref != cand
+    lo_ci = STAND[cand]["np_R_ci"][0]
+    GATES["1_np_R"] = {"model": cand, "value": STAND[cand]["np_R"], "ci": STAND[cand]["np_R_ci"],
+                       "baseline": STAND[ref]["np_R"] if has_ref else None,
+                       "pass": bool(STAND[cand]["np_R"] >= 0.55 and (not has_ref or lo_ci > STAND[ref]["np_R"]))}
+    syn = {n: m3_metrics(demote_syn(val_rank[n])) for n in {cand, ref}}
     need = ["np_S", "np_R"] if not confirmed else ["np"]
-    GATES["2_np_with_penalty"] = {"arm": syn[best_arm], "baseline": syn[ref] if baseline else None, "keys": need,
-                                  "pass": bool(baseline is None or all(syn[best_arm][k] - syn[ref][k] >= 0.03
-                                                                       for k in need))}
-    t_arm, b_arm = tier_a_top1(test_rank[best_arm], test_mass)
+    GATES["2_np_with_penalty"] = {"model": cand, "arm": syn[cand], "baseline": syn[ref] if has_ref else None,
+                                  "keys": need, "pass": bool(not has_ref or all(syn[cand][k] - syn[ref][k] >= 0.03
+                                                                                for k in need))}
+    t_arm, b_arm = tier_a_top1(test_rank[cand], test_mass)
     g4 = {"arm": t_arm, "base_rate": b_arm}
     if "v1_as_trained" in OUTS:
         t_v1, _ = tier_a_top1(test_rank["v1_as_trained"], test_mass)
