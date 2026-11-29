@@ -67,6 +67,7 @@ Validation: Member 3's `casmi-split-v1`, balanced MRR@25 (same split, pool and r
 |---|---|---|---|---|---|---|
 | v10 (Member 7) | team pipeline | | | 0.825 | 0.874 | 0.343 |
 | m1 v1 | + Architectures 1 and 2 | 0.671 | 0.752 | 0.835 | 0.875 | **0.302** |
+| m1 v3 | Architecture 3 (debate consensus) | | 0.828 (Arch 3) | 0.855 | 0.886 | not submitted (NO-GO) |
 
 m1 v1 details (Kaggle 2x T4, 179 min, one submission for both architectures):
 
@@ -84,3 +85,21 @@ m1 v1 details (Kaggle 2x T4, 179 min, one submission for both architectures):
   made on balanced MRR alone. The design debate in [`docs/`](docs/) traced this to the FiLM timsTOF flag: in training,
   timsTOF spectra are almost all enveda-180 synthetic chemistry, and every test spectrum is timsTOF. Architecture 3
   (`notebooks/m1_kaggle_v3.ipynb`) removes the flag and makes every choice on 0.5 x balanced + 0.5 x NP-proxy.
+
+m1 v3 details (Kaggle 2x T4, 184 min; `results/m1_v3_summary.json`). Selection metric: composite =
+0.5 x balanced + 0.5 x NP-proxy(S); NP(R) is the held-out half, reported only.
+
+- **Check 0 confirmed the diagnosis.** Re-scoring Arch 2 v1 with the timsTOF flag switched off raised NP-proxy from
+  0.431 to 0.607 (+0.176) while balanced moved from 0.741 to 0.719.
+- **Arch 3 core** is the best single first stage on both slices: balanced 0.828, NP 0.686 (NP(R) 0.688, CI
+  0.625-0.751), against 0.797 / 0.634 for the contrastive transformer. The provenance-bias arm was worse (0.789 / 0.572)
+  and got fusion weight 0. The fingerprint log-likelihood weight alpha came out 0.
+- **Fused** (Arch 3 core at weight 1.5): balanced 0.855, NP 0.729, against 0.822 / 0.683 for the team-only first stage.
+- **Reranker**: "+ member 1 MLPs" won on composite (0.808 vs 0.791) and, unlike v1, on NP too (0.738 vs 0.734).
+  `m3_core_sim_gap` is its strongest feature, about 3x the next one.
+- **Gates**: 1 (NP(R) above the flag-off baseline), 2 (NP gain with the synthetic penalty), 3 (reranker) and 5 (237
+  changed test top-1) passed. **Gate 4 failed**: Arch 3 core puts an enveda-180 synthetic structure at test top-1 for
+  92.8% of test molecules, against 89.0% for v1 and a 52.6% base rate in the candidate windows. The gate needed at
+  most 0.8 x v1. So the model still prefers synthetic chemistry on timsTOF test spectra, although the instrument flag
+  is gone; the synthetic penalty rewrites 326 of 400 test top-1 in the submission file. Per the plan, the run was not
+  submitted.
