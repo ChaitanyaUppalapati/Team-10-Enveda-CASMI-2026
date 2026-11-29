@@ -95,6 +95,51 @@ def test_negatives_stay_in_window_and_skip_positive():
     assert (neg[1] != 0).all()  # empty window -> random structures, never the positive
 
 
+def test_flagfree_conditions():
+    c = m1.condition_matrix_flagfree([20.0, np.nan], ["positive", "negative"])
+    assert np.allclose(c, [[0.2, 0.0, 1.0], [0.0, 1.0, 0.0]])
+    model = m1.ConditionedRetriever(n_bins=200, nl_bins=100, width=32, depth=2, emb=16, n_cond=3)
+    mz, inten, prec = _spectra()
+    out = model.spectra(torch.as_tensor(mz), torch.as_tensor(inten), torch.as_tensor(prec),
+                        torch.zeros(len(mz), dtype=torch.long), torch.zeros(len(mz), 3))
+    assert out.shape == (len(mz), 32)
+
+
+def test_window_negatives_isomers_first_masked_and_banned():
+    rng = np.random.default_rng(0)
+    pool_mass = np.array([100.0] * 5 + [100.0005] * 40 + [100.001] * 3)  # rows 0-4 isomers of row 2
+    banned = np.zeros(len(pool_mass), dtype=bool)
+    banned[3] = True
+    pos = np.array([2, 46])
+    lo, hi = np.array([0, 0]), np.array([48, 48])
+    ilo, ihi = m1.isomer_bounds(pool_mass, pos)
+    assert list(ilo) == [0, 45] and list(ihi) == [5, 48]
+    neg, valid = m1.window_negatives(rng, pos, lo, hi, ilo, ihi, n_neg=20, n_iso=4, banned=banned)
+    for i in range(2):
+        v = neg[i][valid[i]]
+        assert len(v) == len(set(v)) and pos[i] not in v and 3 not in v
+        assert ((v >= lo[i]) & (v < hi[i])).all()
+    assert set(neg[0][valid[0]]) >= {0, 1, 4} or len(set(neg[0][valid[0]]) & {0, 1, 4}) >= 2  # isomers drawn first
+    # a small window is taken whole: 3 structures -> the 2 others, the rest masked
+    neg, valid = m1.window_negatives(rng, [46], [45], [48], [45], [48], n_neg=8)
+    assert sorted(neg[0][valid[0]]) == [45, 47] and valid[0].sum() == 2
+    # an empty window gives no negatives (no random structures from other masses)
+    neg, valid = m1.window_negatives(rng, [0], [0], [1], [0], [1], n_neg=8)
+    assert not valid.any()
+
+
+def test_augment_keeps_padding_and_bias_starts_at_zero():
+    torch.manual_seed(0)
+    mz = torch.tensor([[100.0, 200.0, 0.0]])
+    inten = torch.tensor([[1.0, 0.5, 0.0]])
+    a_mz, a_in = m1.augment_peaks(mz, inten, drop=0.0, ppm=5.0, log_sigma=0.2)
+    assert a_in[0, 2] == 0 and a_mz[0, 2] == 0
+    assert abs(float(a_mz[0, 0]) - 100.0) <= 100.0 * 5e-6 + 1e-6
+    assert (m1.augment_peaks(mz, inten, drop=1.0)[1] == 0).all()
+    bias = m1.ProvenanceBias()
+    assert (bias(torch.tensor([0, 1]), torch.tensor([[0, 3], [1, 2]])) == 0).all()
+
+
 def test_bernoulli_loglik_prefers_matching_bits():
     p = np.array([0.9, 0.9, 0.1, 0.1])
     cands = np.array([[1, 1, 0, 0], [0, 0, 1, 1], [1, 0, 0, 0]])
@@ -145,8 +190,8 @@ def test_retriever_learns_toy_task():
     model = m1.ConditionedRetriever(n_bins=300, nl_bins=100, width=64, depth=2, emb=32, dropout=0.0)
 
     def score(mdl):
-        H = m1.spectrum_vectors(mdl, spec["mz"], spec["intensity"], spec["precursor"], spec["adduct"], spec["cond"],
-                                "cpu")
+        c = spec["cond"][:, :mdl.n_cond]
+        H = m1.spectrum_vectors(mdl, spec["mz"], spec["intensity"], spec["precursor"], spec["adduct"], c, "cpu")
         q = m1.query_vectors(mdl, [groups[k] for k in keys], H, "cpu")
         _, mat = m1.molecule_vectors(mdl, pool_fp, np.arange(n_struct), "cpu")
         sims = q @ mat.T
@@ -157,6 +202,17 @@ def test_retriever_learns_toy_task():
                                      "cpu", epochs=60, batch=4, n_neg=2, lr=2e-3, ppm=10.0, max_minutes=5,
                                      score_fn=score, log=lambda r: None)
     assert hist.val_mrr.max() > 0.75  # chance is about 0.52
+
+    # Arch 3 options: flag-free conditions, window negatives, augmentation, CE dropout, provenance bias
+    spec3 = dict(spec, cond=np.zeros((len(mz), 3), np.float32))
+    model3 = m1.ConditionedRetriever(n_bins=300, nl_bins=100, width=64, depth=2, emb=32, dropout=0.0, n_cond=3)
+    bias = m1.ProvenanceBias()
+    model3, hist3 = m1.train_retriever(model3, spec3, groups, keys, {k: i for i, k in enumerate(keys)}, pool_fp,
+                                       pool_mass, "cpu", epochs=60, batch=4, n_neg=3, lr=2e-3, ppm=10.0, max_minutes=5,
+                                       score_fn=score, log=lambda r: None, n_iso=2, banned=np.zeros(4, bool),
+                                       augment={"drop": 0.1, "ppm": 5.0, "log_sigma": 0.2}, ce_drop=0.15, bias=bias,
+                                       q_tims=np.zeros(len(mz)), prov=np.array([0, 1, 2, 3]))
+    assert hist3.val_mrr.max() > 0.75
 
 
 def test_read_row_columns(tmp_path):
