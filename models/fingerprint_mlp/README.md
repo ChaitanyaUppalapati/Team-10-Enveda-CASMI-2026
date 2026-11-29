@@ -66,4 +66,21 @@ Validation: Member 3's `casmi-split-v1`, balanced MRR@25 (same split, pool and r
 | Version | Change | Arch 1 alone | Arch 2 alone | Fused first stage | Reranked | Public LB |
 |---|---|---|---|---|---|---|
 | v10 (Member 7) | team pipeline | | | 0.825 | 0.874 | 0.343 |
-| m1 v1 | + Architectures 1 and 2 | | | | | |
+| m1 v1 | + Architectures 1 and 2 | 0.671 | 0.752 | 0.835 | 0.875 | **0.302** |
+
+m1 v1 details (Kaggle 2x T4, 179 min, one submission for both architectures):
+
+- **On their own**, Arch 2 (0.752) beats the team's ResidualMLP heads (mean_tuned 0.728) but not the contrastive
+  transformer (0.796); Arch 1 (0.671) is below both.
+- **Fused**: the first stage rises from 0.824 (team only, this run) to 0.835 with Arch 2 at weight 0.5. Validation
+  gave Arch 1 weight 0, so the fused stage does not use it.
+- **Reranker**: the "+ member 1 MLPs" feature set won the ablation, 0.878 vs 0.875 for "+ contrastive transformer",
+  and was used. `m2_sim_gap` is its third-strongest feature. The 0.875 in the table includes the curated-source
+  bonus, which is tuned for the leaderboard estimate rather than for validation.
+- **Remaining loss**: 89% of the MRR still lost is the answer beaten by a same-formula isomer.
+- **Leaderboard 0.302, below v10's 0.343.** Validation rose, but on the NP-proxy slice (the closest to the natural
+  product test set) Arch 2 alone scored 0.408 against 0.63-0.65 for every model without an instrument input, and the
+  "+ member 1 MLPs" reranker set lowered NP-proxy from 0.7345 to 0.7248. It was still chosen, because the choice was
+  made on balanced MRR alone. The design debate in [`docs/`](docs/) traced this to the FiLM timsTOF flag: in training,
+  timsTOF spectra are almost all enveda-180 synthetic chemistry, and every test spectrum is timsTOF. Architecture 3
+  (`notebooks/m1_kaggle_v3.ipynb`) removes the flag and makes every choice on 0.5 x balanced + 0.5 x NP-proxy.
