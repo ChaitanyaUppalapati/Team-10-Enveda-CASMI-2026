@@ -99,10 +99,10 @@ try:
     PROV[SYN_A] = 0
     M1_INFO["banned_negatives"] = int(BANNED.sum())
 
-    spec = {k: data[k] for k in ("mz", "intensity", "precursor", "adduct")} | {"cond": COND3["tr"]}
-    grp = group_indices(train_rows.inchikey14.to_numpy().astype(str))
-    keys_ = sorted(grp)
-    keep = np.array([M3_E180_KEEP if k in TIER_A_KEYS else 1.0 for k in keys_])
+    m3_spec = {k: data[k] for k in ("mz", "intensity", "precursor", "adduct")} | {"cond": COND3["tr"]}
+    m3_grp = group_indices(train_rows.inchikey14.to_numpy().astype(str))
+    keys_ = sorted(m3_grp)
+    m3_keep = np.array([M3_E180_KEEP if k in TIER_A_KEYS else 1.0 for k in keys_])
     runs, errors = {"m3_core": {}, "m3_bias": {}}, {}
 
     def make_score(device):
@@ -124,9 +124,9 @@ try:
                 model = m1.ConditionedRetriever(**M3_KW, n_adducts=cp.N_ADDUCTS, fp_bits=cp.FP_BITS, n_cond=3)
                 bias = m1.ProvenanceBias() if name == "m3_bias" else None
                 model, hist = m1.train_retriever(
-                    model, train_data_spec, grp, keys_, key_index, pool_fp, pool_mass_m1, device, epochs=M3_EPOCHS,
+                    model, train_data_spec, m3_grp, keys_, key_index, pool_fp, pool_mass_m1, device, epochs=M3_EPOCHS,
                     batch=256, n_neg=M3_NEG, lr=5e-4, ppm=PPM, aux_weight=M3_BCE, max_minutes=M3_MAX_MIN, seed=seed,
-                    keep_prob=keep, score_fn=make_score(device), n_iso=M3_ISO, banned=BANNED, augment=M3_AUG,
+                    keep_prob=m3_keep, score_fn=make_score(device), n_iso=M3_ISO, banned=BANNED, augment=M3_AUG,
                     ce_drop=M3_CE_DROP, bias=bias, q_tims=TIMS["tr"], prov=PROV,
                     log=lambda r, s=seed: print(f"{name} seed {s}:", r, flush=True))
                 table = bias.table.detach().cpu().numpy().round(3).tolist() if bias is not None else None
@@ -140,13 +140,13 @@ try:
     stamp(f"member 1: arch 3 {n_m3 / 1e6:.1f}M parameters x seeds {M3_SEEDS} x 2 arms, {len(train_rows):,} training "
           f"spectra, {int(BANNED.sum()):,} validation structures banned as negatives")
     if len(DEVS) >= 2:  # GPU 0: core arm, GPU 1: bias arm
-        threads = [threading.Thread(target=train_arm, args=("m3_core", DEVS[0], spec)),
-                   threading.Thread(target=train_arm, args=("m3_bias", DEVS[1], spec))]
+        threads = [threading.Thread(target=train_arm, args=("m3_core", DEVS[0], m3_spec)),
+                   threading.Thread(target=train_arm, args=("m3_bias", DEVS[1], m3_spec))]
         [t.start() for t in threads]
         [t.join() for t in threads]
     else:
-        train_arm("m3_core", DEV, spec)
-        train_arm("m3_bias", DEV, spec)
+        train_arm("m3_core", DEV, m3_spec)
+        train_arm("m3_bias", DEV, m3_spec)
     results = {}
     os.makedirs(f"{OUT}/m1_artifact", exist_ok=True)
     for name, by_seed in runs.items():
@@ -242,9 +242,9 @@ try:
                 cv[:, 2] = 0.0
             for cv in variants["v1_ce_hidden"]:
                 cv[:, 0], cv[:, 1] = 0.0, 1.0
-            for vname, (cv, ct) in variants.items():
-                Hs = (m1.spectrum_vectors(V1, va_mz, va_in, va_prec, va_add, cv, d0),
-                      m1.spectrum_vectors(V1, te_mz, te_in, te_prec, te_add, ct, d0))
+            for vname, (cv_, ct_) in variants.items():
+                Hs = (m1.spectrum_vectors(V1, va_mz, va_in, va_prec, va_add, cv_, d0),
+                      m1.spectrum_vectors(V1, te_mz, te_in, te_prec, te_add, ct_, d0))
                 OUTS[vname] = windows_of(V1, Hs, d0)
             qm = OUTS["v1_as_trained"]["val"]["q"].mean(0)
             qm = np.tile(qm / (np.linalg.norm(qm) + 1e-9), (len(val_sets), 1)).astype(np.float32)
@@ -256,16 +256,16 @@ try:
     # every candidate model: alpha (fingerprint log-likelihood weight) chosen on the composite
     ALPHA, STAND = {}, {}
     for name, o in OUTS.items():
-        best = None
+        best_a = None
         for a in M3_ALPHA:
             for split in ("val", "test"):
                 SIMS[(name, split)] = m1.zfuse([o[split]["cos"], o[split]["ll"]], [1.0, a])
             met = m3_metrics(ranking(name, "val", BETA, W_EXPL, USE_PC))
-            if best is None or met["composite"] > best[1]["composite"]:
-                best = (a, met)
-        ALPHA[name] = best[0]
+            if best_a is None or met["composite"] > best_a[1]["composite"]:
+                best_a = (a, met)
+        ALPHA[name] = best_a[0]
         for split in ("val", "test"):
-            SIMS[(name, split)] = m1.zfuse([o[split]["cos"], o[split]["ll"]], [1.0, best[0]])
+            SIMS[(name, split)] = m1.zfuse([o[split]["cos"], o[split]["ll"]], [1.0, best_a[0]])
         STAND[name] = m3_metrics(ranking(name, "val", BETA, W_EXPL, USE_PC), ci=True)
         if name.startswith("v1_"):
             CHECK0[name] = STAND[name]
