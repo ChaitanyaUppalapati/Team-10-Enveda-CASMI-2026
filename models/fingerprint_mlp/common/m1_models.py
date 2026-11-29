@@ -144,12 +144,13 @@ class ConditionedRetriever(nn.Module):
     N_COND = 4  # collision energy / 100, collision energy missing, timsTOF, positive mode
 
     def __init__(self, n_bins=1000, nl_bins=500, width=1536, depth=3, dropout=0.15, emb=256, n_adducts=16,
-                 fp_bits=FP_BITS):
+                 fp_bits=FP_BITS, n_cond=None):
         super().__init__()
+        self.n_cond = self.N_COND if n_cond is None else n_cond  # 3 = flag-free (Arch 3): CE, CE missing, mode
         self.features = SpectrumFeatures(n_bins, nl_bins)
         self.adduct = nn.Embedding(n_adducts, 32)
         self.stem = nn.Sequential(nn.Linear(self.features.dim + 1, width), nn.GELU(), nn.Dropout(dropout))
-        self.cond = nn.Sequential(nn.Linear(32 + self.N_COND, 256), nn.GELU(), nn.Linear(256, depth * 2 * width))
+        self.cond = nn.Sequential(nn.Linear(32 + self.n_cond, 256), nn.GELU(), nn.Linear(256, depth * 2 * width))
         nn.init.zeros_(self.cond[-1].weight)  # FiLM starts as the identity
         nn.init.zeros_(self.cond[-1].bias)
         self.blocks = nn.ModuleList([Block(width, dropout) for _ in range(depth)])
@@ -227,6 +228,18 @@ def condition_matrix(collision_energy, instrument, mode) -> np.ndarray:
     return out
 
 
+def condition_matrix_flagfree(collision_energy, mode) -> np.ndarray:
+    """(N, 3) conditions for Arch 3: collision energy / 100, CE missing, positive mode. No instrument flag: in
+    training, timsTOF spectra are almost all enveda-180 synthetic chemistry, so the flag taught Arch 2 'drug-like'."""
+    ce = np.asarray(collision_energy, dtype=np.float64)
+    missing = ~np.isfinite(ce)
+    out = np.zeros((len(ce), 3), dtype=np.float32)
+    out[:, 0] = np.where(missing, 0.0, np.clip(ce, 0, 200) / 100.0)
+    out[:, 1] = missing
+    out[:, 2] = np.char.startswith(np.char.lower(np.asarray(mode, dtype=str)), "pos")
+    return out
+
+
 # ---------- contrastive training helpers ----------
 
 
@@ -251,6 +264,77 @@ def sample_negatives(rng, pos, lo, hi, n_neg, n_pool):
     rand = rng.integers(0, n_pool, size=r.shape)
     rand = np.where(rand == pos[:, None], (rand + 1) % n_pool, rand)
     return np.where((others > 0)[:, None], r, rand)
+
+
+def augment_peaks(mz, intensity, drop=0.15, ppm=5.0, log_sigma=0.2):
+    """Training-only robustness to instrument shift: drop peaks, jitter m/z by +-ppm, scale intensities lognormally.
+    Padding (intensity 0) stays padding."""
+    keep = (torch.rand_like(intensity) >= drop) & (intensity > 0)
+    mz = mz * (1 + (torch.rand_like(mz) * 2 - 1) * ppm * 1e-6)
+    intensity = intensity * torch.exp(torch.randn_like(intensity) * log_sigma)
+    return torch.where(keep, mz, torch.zeros_like(mz)), torch.where(keep, intensity, torch.zeros_like(intensity))
+
+
+def isomer_bounds(pool_mass, idx, tol=1e-6):
+    """[lo, hi) of the pool rows with the same exact mass as each row in idx (same formula: isomers, incl. itself)."""
+    m = pool_mass[np.asarray(idx, dtype=np.int64)]
+    return np.searchsorted(pool_mass, m - tol), np.searchsorted(pool_mass, m + tol, side="right")
+
+
+def window_negatives(rng, pos, lo, hi, iso_lo, iso_hi, n_neg, n_iso=24, banned=None):
+    """(B, n_neg) negatives from each positive's own +-ppm window and a validity mask.
+
+    Same-formula isomers come first (up to n_iso), the rest are uniform over the window; a window with at most
+    n_neg + 1 structures is taken whole. Duplicates, the positive and banned rows (held-out validation structures)
+    are masked out, never replaced by random structures from other masses.
+    """
+    pos, lo, hi, iso_lo, iso_hi = (np.asarray(a, dtype=np.int64) for a in (pos, lo, hi, iso_lo, iso_hi))
+    b = len(pos)
+    j = np.arange(n_neg)[None, :]
+    width, iso_w = hi - lo, iso_hi - iso_lo
+    n_i = np.minimum(n_iso, np.maximum(iso_w - 1, 0))[:, None]
+    iso = iso_lo[:, None] + np.floor(rng.random((b, n_neg)) * np.maximum(iso_w, 1)[:, None]).astype(np.int64)
+    win = lo[:, None] + np.floor(rng.random((b, n_neg)) * np.maximum(width, 1)[:, None]).astype(np.int64)
+    idx = np.where(j < n_i, iso, win)
+    whole = lo[:, None] + np.arange(n_neg + 1)[None, :]
+    whole = np.where(whole < hi[:, None], whole, -1)
+    idx = np.concatenate([idx, np.full((b, 1), -1)], axis=1)
+    idx = np.where((width <= n_neg + 1)[:, None], whole, idx)
+    idx = np.where(idx == pos[:, None], -1, idx)
+    if banned is not None:
+        idx = np.where((idx >= 0) & banned[np.maximum(idx, 0)], -1, idx)
+    idx = -np.sort(-idx, axis=1)[:, :n_neg + 1]  # valid first (descending), invalid (-1) last
+    dup = np.zeros_like(idx, dtype=bool)
+    dup[:, 1:] = idx[:, 1:] == idx[:, :-1]
+    valid = (idx >= 0) & ~dup
+    order = np.argsort(~valid, axis=1, kind="stable")[:, :n_neg]
+    idx, valid = np.take_along_axis(idx, order, 1), np.take_along_axis(valid, order, 1)
+    return np.where(valid, idx, pos[:, None]), valid
+
+
+class ProvenanceBias(nn.Module):
+    """Training-only logit bias b[query is timsTOF, candidate provenance] (product of experts, Clark et al. 2019).
+
+    It absorbs 'timsTOF query -> enveda-180 answer' so the encoder need not; it is not used at inference.
+    """
+
+    def __init__(self, n_prov=4):
+        super().__init__()
+        self.table = nn.Parameter(torch.zeros(2, n_prov))
+
+    def forward(self, q_tims, prov):
+        """q_tims (B,) long; prov (B, C) long -> (B, C) bias."""
+        return self.table[q_tims[:, None].expand_as(prov), prov]
+
+
+def info_nce_masked(q, m_pos, m_neg, valid, scale, bias_pos=None, bias_neg=None):
+    """InfoNCE over the batch's positives and each anchor's own (masked) window negatives, plus optional biases."""
+    inb = (q @ m_pos.T).float() * scale
+    neg = torch.einsum("be,bhe->bh", q, m_neg).float() * scale
+    if bias_pos is not None:
+        inb, neg = inb + bias_pos, neg + bias_neg
+    neg = neg.masked_fill(~valid, -1e4)
+    return F.cross_entropy(torch.cat([inb, neg], dim=1), torch.arange(len(q), device=q.device))
 
 
 def info_nce(q, m_pos, m_neg, scale):
@@ -280,12 +364,18 @@ def pad(sets, h):
 
 def train_retriever(model, spec, groups, train_keys, key_index, pool_fp, pool_mass, device, *, epochs=12, batch=256,
                     n_neg=31, lr=5e-4, max_set=8, ppm=10.0, aux_weight=0.3, max_minutes=45.0, seed=0, keep_prob=None,
-                    score_fn=None, log=print):
+                    score_fn=None, log=print, n_iso=0, banned=None, augment=None, ce_drop=0.0, bias=None,
+                    q_tims=None, prov=None):
     """InfoNCE training with same-mass hard negatives; keeps the epoch with the best ``score_fn(model)``.
 
     spec: per-row training arrays mz, intensity (N, P), precursor (N,), adduct (N,), cond (N, 4).
     groups: {key: row indices into spec}. pool_mass must be sorted. keep_prob: per-key chance to take part in an
     epoch. The learning rate warms up for 5% and follows a cosine over max(steps, minutes) progress.
+
+    Arch 3 options (all off by default, which reproduces Arch 2): n_iso > 0 switches to ``window_negatives``
+    (isomers first, masked, ``banned`` rows never drawn); augment = kwargs of ``augment_peaks``; ce_drop = chance
+    that a spectrum's collision energy is shown as missing (cond columns 0/1); bias = a ``ProvenanceBias`` with
+    q_tims (per spectrum row, 0/1) and prov (per pool row, int) -- trained with the model, unused at inference.
     """
     torch.manual_seed(seed)
     rng = np.random.default_rng(seed)
@@ -295,9 +385,16 @@ def train_retriever(model, spec, groups, train_keys, key_index, pool_fp, pool_ma
     keys = list(train_keys)
     pos_all = np.array([key_index[k] for k in keys], dtype=np.int64)
     lo_all, hi_all = window_bounds(pool_mass, pool_mass[pos_all], ppm)
+    if n_iso:
+        ilo_all, ihi_all = isomer_bounds(pool_mass, pos_all)
+    if bias is not None:
+        bias = bias.to(device)
+        prov_dev = torch.as_tensor(np.asarray(prov, dtype=np.int64), device=device)
+        tims = np.asarray(q_tims, dtype=np.float32)
     keep_prob = np.ones(len(keys)) if keep_prob is None else np.asarray(keep_prob, dtype=float)
     steps_total = max(int(epochs * keep_prob.sum() // batch), 2)
-    opt = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=1e-4)
+    params = list(model.parameters()) + (list(bias.parameters()) if bias is not None else [])
+    opt = torch.optim.AdamW(params, lr=lr, weight_decay=1e-4)
     use_amp = str(device).startswith("cuda")
     scaler = torch.amp.GradScaler("cuda", enabled=use_amp)
     autocast = (lambda: torch.autocast("cuda", dtype=torch.float16)) if use_amp else contextlib.nullcontext
@@ -319,23 +416,43 @@ def train_retriever(model, spec, groups, train_keys, key_index, pool_fp, pool_ma
             sets = sample_sets(groups, [keys[j] for j in sel], rng, max_set)
             rows = np.concatenate(sets)
             local = np.split(np.arange(len(rows)), np.cumsum([len(x) for x in sets])[:-1])
-            neg = sample_negatives(rng, pos_all[sel], lo_all[sel], hi_all[sel], n_neg, len(pool_mass))
+            if n_iso:
+                neg, valid = window_negatives(rng, pos_all[sel], lo_all[sel], hi_all[sel], ilo_all[sel],
+                                              ihi_all[sel], n_neg, n_iso, banned)
+            else:
+                neg, valid = sample_negatives(rng, pos_all[sel], lo_all[sel], hi_all[sel], n_neg, len(pool_mass)), None
             r = torch.as_tensor(rows)
+            mz_b, in_b, cond_b = t["mz"][r].to(device), t["intensity"][r].to(device), t["cond"][r].to(device)
+            if augment is not None:
+                mz_b, in_b = augment_peaks(mz_b, in_b, **augment)
+            if ce_drop:
+                hide = torch.rand(len(cond_b), device=device) < ce_drop
+                cond_b = cond_b.clone()
+                cond_b[hide, 0], cond_b[hide, 1] = 0.0, 1.0
             with autocast():
-                h = model.spectra(t["mz"][r].to(device), t["intensity"][r].to(device), t["precursor"][r].to(device),
-                                  t["adduct"][r].to(device), t["cond"][r].to(device))
+                h = model.spectra(mz_b, in_b, t["precursor"][r].to(device), t["adduct"][r].to(device), cond_b)
                 hs, mask = pad(local, h)
                 q, fp_logits = model.query(hs, mask)
                 idx = torch.as_tensor(np.concatenate([pos_all[sel][:, None], neg], 1), device=device)
                 bits = unpack(fp_dev[idx.flatten()])
                 m = model.molecules(bits).view(len(sel), 1 + n_neg, -1)
-                nce = info_nce(q, m[:, 0], m[:, 1:], model.scale())
+                if valid is None:
+                    nce = info_nce(q, m[:, 0], m[:, 1:], model.scale())
+                else:
+                    b_pos = b_neg = None
+                    if bias is not None:  # a molecule's query counts as timsTOF if most of its sampled spectra are
+                        qt = torch.as_tensor([tims[x].mean() > 0.5 for x in sets], device=device).long()
+                        cand = prov_dev[idx]
+                        b_pos = bias(qt, cand[:, 0][None, :].expand(len(sel), -1))
+                        b_neg = bias(qt, cand[:, 1:])
+                    nce = info_nce_masked(q, m[:, 0], m[:, 1:], torch.as_tensor(valid, device=device), model.scale(),
+                                          b_pos, b_neg)
                 bce = F.binary_cross_entropy_with_logits(fp_logits.float(), bits.view(len(sel), 1 + n_neg, -1)[:, 0])
                 loss = nce + aux_weight * bce
             opt.zero_grad(set_to_none=True)
             scaler.scale(loss).backward()
             scaler.unscale_(opt)
-            nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+            nn.utils.clip_grad_norm_(params, 1.0)
             scaler.step(opt)
             scaler.update()
             step += 1
@@ -376,14 +493,18 @@ def spectrum_vectors(model, mz, intensity, precursor, adduct, cond, device, batc
 
 
 @torch.no_grad()
-def query_vectors(model, sets, H, device, chunk=1024):
-    """(n_sets, emb) normalised query vector per molecule."""
-    out = []
+def query_vectors(model, sets, H, device, chunk=1024, with_fp=False):
+    """(n_sets, emb) normalised query vector per molecule; with_fp also returns the fingerprint head's
+    probabilities (n_sets, bits), used for the Bernoulli log-likelihood part of Arch 3's score."""
+    out, fps = [], []
     for s in range(0, len(sets), chunk):
         h, mask = pad(sets[s:s + chunk], H)
-        q, _ = model.query(h.to(device), mask.to(device))
+        q, fp = model.query(h.to(device), mask.to(device))
         out.append(q.cpu().numpy())
-    return np.concatenate(out) if out else np.zeros((0, model.q_proj.out_features), np.float32)
+        if with_fp:
+            fps.append(torch.sigmoid(fp.float()).cpu().numpy())
+    qv = np.concatenate(out) if out else np.zeros((0, model.q_proj.out_features), np.float32)
+    return (qv, np.concatenate(fps) if fps else np.zeros((0, FP_BITS), np.float32)) if with_fp else qv
 
 
 @torch.no_grad()

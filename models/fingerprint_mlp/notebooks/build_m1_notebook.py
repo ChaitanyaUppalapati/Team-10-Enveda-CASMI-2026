@@ -16,7 +16,7 @@ validation MRR, so the last epoch was kept.
 
 Usage:
     python build_m1_notebook.py --base path/to/pooling_kaggle_v10.ipynb --out m1_kaggle_v1.ipynb [--smoke]
-        [--env KEY=VALUE ...]
+        [--env KEY=VALUE ...] [--variant m3]
 
 ``--smoke`` writes a short end-to-end check (small validation, one epoch everywhere, ~30-40 min on Kaggle).
 """
@@ -24,6 +24,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 from pathlib import Path
 
@@ -323,7 +324,45 @@ def env_cell(env):
     return f"# ---- Member 1 run settings (built with --env) ----\nos.environ.update({{{body}}})\n"
 
 
-def build(base_path, out_path, smoke=False, env=None):
+HEADER_M3 = """# Member 1: CASMI on Kaggle, Architecture 3 added to the team pipeline (offline, 2x T4)
+
+**Owner:** Member 1. Built by `models/fingerprint_mlp/notebooks/build_m1_notebook.py --variant m3`.
+
+**Base pipeline (credited):** Member 7's v10 notebook (LB 0.343): COCONUT + PubChemLite candidate pool, Member 3's
+ResidualMLP, Member 7's contrastive peak transformer, line-up reranker and synthetic-library penalty.
+
+**Architecture 3** (`common/m1_models.py`, cells in `notebooks/m3_cells.py`) is the consensus of a three-expert
+debate (`models/fingerprint_mlp/docs/`). Arch 2 v1 scored 0.408 on the NP-proxy slice against 0.63-0.65 for every
+model without its instrument flag; in training, timsTOF spectra are almost all enveda-180 synthetic chemistry, and
+every test spectrum is timsTOF. Arch 3 is Arch 2's conditioned contrastive MLP **without the instrument flag**, with
+isomer-first window negatives that never include held-out validation structures, timsTOF-like augmentation,
+collision-energy dropout and a 0.5 fingerprint loss. Two arms train in parallel: the core and the core + a
+training-only provenance bias. Checkpoints, the fingerprint weight alpha, fusion weights and the reranker feature set
+are chosen on 0.5 x balanced + 0.5 x NP-proxy(S); NP-proxy(R), a disjoint half, is only reported. Check 0 re-scores
+Arch 2 v1 with the flag switched off (attach the `m1-casmi-v1` output), and five go/no-go gates decide whether the run
+is worth a submission.
+
+**Attach:** competition data, an RDKit 2026.03.3 cp313 wheel, COCONUT `coconut_csv_lite` (Nov 2026), PubChemLite
+exposomics (Sep 2026), the `m1-casmi-v1` notebook output. Accelerator GPU T4 x2, internet off.
+"""
+
+
+def load_m3_cells():
+    spec = importlib.util.spec_from_file_location("m3_cells", HERE / "m3_cells.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def build(base_path, out_path, smoke=False, env=None, variant="v1"):
+    if variant == "m3":
+        c3 = load_m3_cells()
+        header_txt, config, smoke_env = HEADER_M3, c3.CONFIG, c3.SMOKE_ENV
+        train_cell, score_cell, r_vec, r_feats, r_sets = (c3.TRAIN_CELL, c3.SCORE_CELL, c3.RERANK_VEC,
+                                                          c3.RERANK_FEATS, c3.RERANK_SETS)
+    else:
+        header_txt, config, smoke_env = HEADER, CONFIG, SMOKE_ENV
+        train_cell, score_cell, r_vec, r_feats, r_sets = TRAIN_CELL, SCORE_CELL, RERANK_VEC, RERANK_FEATS, RERANK_SETS
     nb = json.loads(Path(base_path).read_text(encoding="utf-8"))
     cells = nb["cells"]
     src = ["".join(c["source"]) for c in cells]
@@ -343,13 +382,15 @@ def build(base_path, out_path, smoke=False, env=None):
     i_submit = find("# ---- submission.csv")
 
     src[i_full] = replace_once(src[i_full], "best, best_state = vl, {", "best, best_state = crit, {", "full.py fix")
-    src[i_cfg] = src[i_cfg] + "\n" + CONFIG
+    src[i_cfg] = src[i_cfg] + "\n" + config
     r = src[i_rerank]
-    r = replace_once(r, "    # library score of every candidate", RERANK_VEC + "    # library score of every candidate",
+    r = replace_once(r, "    # library score of every candidate", r_vec + "    # library score of every candidate",
                      "reranker vectors")
-    r = replace_once(r, '            t.insert(0, "cand", cand)', RERANK_FEATS + '            t.insert(0, "cand", cand)',
+    r = replace_once(r, '            t.insert(0, "cand", cand)', r_feats + '            t.insert(0, "cand", cand)',
                      "reranker features")
-    r = replace_once(r, "    ablation, oofs = [], {}", RERANK_SETS + "    ablation, oofs = [], {}", "reranker sets")
+    r = replace_once(r, "    ablation, oofs = [], {}", r_sets + "    ablation, oofs = [], {}", "reranker sets")
+    if variant == "m3":
+        r = replace_once(r, c3.RERANK_BEST_OLD, c3.RERANK_BEST_NEW, "reranker set choice")
     r = replace_once(r, '"contrastive_features": CLIP is not None,',
                      '"contrastive_features": CLIP is not None, "member1_features": bool(M1_FEATS),', "rerank info")
     src[i_rerank] = r
@@ -357,13 +398,15 @@ def build(base_path, out_path, smoke=False, env=None):
                                  '"synthetic_penalty": SYN_INFO, "member1": M1_INFO,', "summary")
     new = [dict(c, source=s.splitlines(keepends=True)) for c, s in zip(cells, src, strict=True)]
     module = "%%writefile m7/common/m1_models.py\n" + MODULE.read_text(encoding="utf-8")
-    header = {"cell_type": "markdown", "metadata": {}, "source": HEADER.splitlines(keepends=True)}
+    header = {"cell_type": "markdown", "metadata": {}, "source": header_txt.splitlines(keepends=True)}
     # insert from the back so earlier indices stay valid
-    new.insert(i_arch3 + 1, code(SCORE_CELL))
-    new.insert(i_stage_a + 1, code(TRAIN_CELL))
+    if variant == "m3":
+        new.insert(i_submit + 1, code(c3.FINAL_CELL))
+    new.insert(i_arch3 + 1, code(score_cell))
+    new.insert(i_stage_a + 1, code(train_cell))
     new.insert(i_contr + 1, code(module))
     if smoke:
-        new.insert(i_cfg, code(SMOKE_ENV))
+        new.insert(i_cfg, code(smoke_env))
     if env:
         new.insert(i_cfg, code(env_cell(env)))
     new[0] = header
@@ -381,11 +424,13 @@ def main(argv=None):
     ap.add_argument("--base", type=Path, required=True, help="Member 7's pooling_kaggle_v10.ipynb")
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--smoke", action="store_true")
+    ap.add_argument("--variant", choices=["v1", "m3"], default="v1",
+                    help="v1: Architectures 1 + 2 (m1_kaggle_v1/v2); m3: Architecture 3, the debate consensus")
     ap.add_argument("--env", action="append", default=[], metavar="KEY=VALUE",
                     help="bake a setting into the notebook, e.g. --env M1_A2_SEEDS=0,1 (repeatable)")
     a = ap.parse_args(argv)
     env = dict(kv.split("=", 1) for kv in a.env)
-    n = build(a.base, a.out, a.smoke, env)
+    n = build(a.base, a.out, a.smoke, env, a.variant)
     print(f"wrote {a.out} ({n} cells{', smoke test' if a.smoke else ''})")
 
 
