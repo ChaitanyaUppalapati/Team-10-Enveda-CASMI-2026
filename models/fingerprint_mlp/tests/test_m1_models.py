@@ -69,6 +69,25 @@ def test_film_is_identity_at_init_and_pool_is_mean():
     assert torch.allclose(pooled[1], a[3], atol=1e-5)
 
 
+def test_ensemble_scores_are_mean_cosine():
+    mz, inten, prec = _spectra()
+    members = [m1.ConditionedRetriever(n_bins=500, nl_bins=200, width=w, depth=2, emb=16).eval() for w in (32, 48)]
+    for k, m in enumerate(members):  # make the members differ and FiLM non-trivial
+        torch.manual_seed(k)
+        torch.nn.init.normal_(m.cond[-1].weight, std=0.1)
+    ens = m1.RetrieverEnsemble(members).eval()
+    args = (torch.as_tensor(mz), torch.as_tensor(inten), torch.as_tensor(prec), torch.zeros(len(mz), dtype=torch.long),
+            torch.rand(len(mz), 4))
+    sets = [np.array([0, 1, 2]), np.array([3, 4]), np.array([5])]
+    bits = np.packbits(np.random.default_rng(0).integers(0, 2, (7, m1.FP_BITS), dtype=np.uint8), axis=1)
+    with torch.no_grad():
+        q = m1.query_vectors(ens, sets, ens.spectra(*args), "cpu")
+        _, mat = m1.molecule_vectors(ens, bits, np.arange(7), "cpu")
+        want = np.mean([m1.query_vectors(m, sets, m.spectra(*args), "cpu")
+                        @ m1.molecule_vectors(m, bits, np.arange(7), "cpu")[1].T for m in members], axis=0)
+    assert q.shape == (3, 32) and np.allclose(q @ mat.T, want, atol=1e-5)
+
+
 def test_negatives_stay_in_window_and_skip_positive():
     rng = np.random.default_rng(0)
     neg = m1.sample_negatives(rng, pos=[5, 0], lo=[3, 0], hi=[9, 1], n_neg=50, n_pool=100)

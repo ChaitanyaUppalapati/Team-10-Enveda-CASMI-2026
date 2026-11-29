@@ -16,6 +16,7 @@ validation MRR, so the last epoch was kept.
 
 Usage:
     python build_m1_notebook.py --base path/to/pooling_kaggle_v10.ipynb --out m1_kaggle_v1.ipynb [--smoke]
+        [--env KEY=VALUE ...]
 
 ``--smoke`` writes a short end-to-end check (small validation, one epoch everywhere, ~30-40 min on Kaggle).
 """
@@ -64,8 +65,11 @@ M1_A2_EPOCHS = int(E("M1_A2_EPOCHS", 16))
 M1_A2_MAX_MIN = float(E("M1_A2_MAX_MIN", 60))
 M1_A2_BATCH = int(E("M1_A2_BATCH", 256))
 M1_A2_E180_KEEP = float(E("M1_A2_E180_KEEP", 0.5))  # share of synthetic enveda-180 molecules drawn per epoch
+M1_A2_NEG = int(E("M1_A2_NEG", 31))  # same-mass hard negatives per molecule
+M1_A2_SEEDS = [int(x) for x in E("M1_A2_SEEDS", "0").split(",")]  # more than one seed -> ensemble (mean cosine)
 M1_FUSE = [0.0, 0.5, 1.0, 1.5]  # weight grid for each Member 1 model in the fused first stage
-print("member 1:", M1_ON, "| arch 1", M1_A1_KW, M1_A1_EPOCHS, "epochs | arch 2", M1_A2_KW, M1_A2_EPOCHS, "epochs")
+print("member 1:", M1_ON, "| arch 1", M1_A1_KW, M1_A1_EPOCHS, "epochs | arch 2", M1_A2_KW, M1_A2_EPOCHS, "epochs,",
+      M1_A2_NEG, "negatives, seeds", M1_A2_SEEDS)
 """
 
 SMOKE_ENV = """# ---- SMOKE TEST settings (built with --smoke): small and fast, not for submission ----
@@ -121,7 +125,9 @@ try:
             traceback.print_exc()
             errors["a1"] = repr(e)[:300]
 
-    def train_a2(device, train_data):
+    a2_runs = {}  # seed -> (model, history)
+
+    def train_a2(device, train_data, seed):
         try:
             spec = {k: train_data[k] for k in ("mz", "intensity", "precursor", "adduct")} | {"cond": cond_tr}
             grp = group_indices(train_rows.inchikey14.to_numpy().astype(str))
@@ -135,32 +141,51 @@ try:
                 rank = rank_from_similarity(cp, pool, sims, m1_val_mass.iloc[:m1_sel])
                 return float(cp.evaluate(rank, truth.iloc[:m1_sel], pool_keys_m1).loc["balanced", "MRR@25"])
 
+            torch.manual_seed(seed)
             model = m1.ConditionedRetriever(**M1_A2_KW, n_adducts=cp.N_ADDUCTS, fp_bits=cp.FP_BITS)
             model, hist = m1.train_retriever(model, spec, grp, keys_, key_index, pool_fp, pool_mass_m1, device,
-                                             epochs=M1_A2_EPOCHS, batch=M1_A2_BATCH, n_neg=31, lr=5e-4, ppm=PPM,
-                                             max_minutes=M1_A2_MAX_MIN, seed=0, keep_prob=keep, score_fn=score,
-                                             log=lambda r: print("arch 2:", r, flush=True))
-            results["a2"] = {"model": model, "hist": hist,
-                             "Hv": m1.spectrum_vectors(model, va_mz, va_in, va_prec, va_add, cond_va, device),
-                             "Ht": m1.spectrum_vectors(model, te_mz, te_in, te_prec, te_add, cond_te, device)}
+                                             epochs=M1_A2_EPOCHS, batch=M1_A2_BATCH, n_neg=M1_A2_NEG, lr=5e-4,
+                                             ppm=PPM, max_minutes=M1_A2_MAX_MIN, seed=seed, keep_prob=keep,
+                                             score_fn=score, log=lambda r: print(f"arch 2 seed {seed}:", r, flush=True))
+            a2_runs[seed] = (model, hist.assign(seed=seed))
         except Exception as e:
             traceback.print_exc()
-            errors["a2"] = repr(e)[:300]
+            errors[f"a2_seed{seed}"] = repr(e)[:300]
 
     n_a2 = sum(p.numel() for p in m1.ConditionedRetriever(**M1_A2_KW, n_adducts=cp.N_ADDUCTS,
                                                           fp_bits=cp.FP_BITS).parameters())
     n_a1 = sum(p.numel() for p in m1.FingerprintMLP(**M1_A1_KW, n_adducts=cp.N_ADDUCTS,
                                                     fp_bits=cp.FP_BITS).parameters())
-    stamp(f"member 1: arch 1 {n_a1 / 1e6:.1f}M parameters, arch 2 {n_a2 / 1e6:.1f}M, "
+    stamp(f"member 1: arch 1 {n_a1 / 1e6:.1f}M parameters, arch 2 {n_a2 / 1e6:.1f}M x seeds {M1_A2_SEEDS}, "
           f"{len(train_rows):,} training spectra")
-    if len(DEVS) >= 2:  # one architecture per GPU, in parallel
-        threads = [threading.Thread(target=train_a1, args=(DEVS[0], data)),
-                   threading.Thread(target=train_a2, args=(DEVS[1], data))]
+    if len(DEVS) >= 2:  # GPU 1: arch 2 seeds 0, 2, ...; GPU 0: arch 1, then arch 2 seeds 1, 3, ...
+        def gpu0(train_data):
+            train_a1(DEVS[0], train_data)
+            for s in M1_A2_SEEDS[1::2]:
+                train_a2(DEVS[0], train_data, s)
+
+        def gpu1(train_data):
+            for s in M1_A2_SEEDS[0::2]:
+                train_a2(DEVS[1], train_data, s)
+
+        threads = [threading.Thread(target=gpu0, args=(data,)), threading.Thread(target=gpu1, args=(data,))]
         [t.start() for t in threads]
         [t.join() for t in threads]
     else:
         train_a1(DEV, data)
-        train_a2(DEV, data)
+        for s in M1_A2_SEEDS:
+            train_a2(DEV, data, s)
+    if a2_runs:  # several seeds -> one ensemble (mean cosine), on the first seed's GPU
+        seeds_ok = sorted(a2_runs)
+        d2 = next(a2_runs[seeds_ok[0]][0].parameters()).device
+        members = [a2_runs[s][0].to(d2).eval() for s in seeds_ok]
+        model2 = members[0] if len(members) == 1 else m1.RetrieverEnsemble(members).to(d2).eval()
+        results["a2"] = {"model": model2, "hist": pd.concat([a2_runs[s][1] for s in seeds_ok], ignore_index=True),
+                         "Hv": m1.spectrum_vectors(model2, va_mz, va_in, va_prec, va_add, cond_va, d2),
+                         "Ht": m1.spectrum_vectors(model2, te_mz, te_in, te_prec, te_add, cond_te, d2)}
+        M1_INFO["a2_seeds"] = seeds_ok
+        M1_INFO["a2_per_seed_best_val_MRR"] = {str(s): round(float(a2_runs[s][1].val_mrr.max()), 4)
+                                               for s in seeds_ok}
     if not results:
         raise RuntimeError(f"both architectures failed: {errors}")
     M1 = results
@@ -170,9 +195,10 @@ try:
         col = "val_MRR@25" if name == "a1" else "val_mrr"
         M1_INFO[f"{name}_best_val_MRR"] = round(float(r["hist"][col].max()), 4) if col in r["hist"] else None
         M1_INFO[f"{name}_epochs"] = int(len(r["hist"]))
-    if "a2" in results:
+    if a2_runs:
         torch.save({"kwargs": {**M1_A2_KW, "n_adducts": cp.N_ADDUCTS, "fp_bits": cp.FP_BITS},
-                    "state": {k: v.cpu() for k, v in results["a2"]["model"].state_dict().items()}},
+                    "seeds": sorted(a2_runs),
+                    "states": [{k: v.cpu() for k, v in a2_runs[s][0].state_dict().items()} for s in sorted(a2_runs)]},
                    f"{OUT}/m1_artifact/arch2_conditioned_retriever.pt")
     M1_INFO.update({"params_M": {"a1": round(n_a1 / 1e6, 2), "a2": round(n_a2 / 1e6, 2)}, "errors": errors})
     print("member 1 training:", M1_INFO)
@@ -291,7 +317,13 @@ def replace_once(text, old, new, where):
     return text.replace(old, new)
 
 
-def build(base_path, out_path, smoke=False):
+def env_cell(env):
+    """Settings baked into the notebook (Kaggle batch runs take no environment variables)."""
+    body = ",\n                   ".join(f"{k!r}: {v!r}" for k, v in env.items())
+    return f"# ---- Member 1 run settings (built with --env) ----\nos.environ.update({{{body}}})\n"
+
+
+def build(base_path, out_path, smoke=False, env=None):
     nb = json.loads(Path(base_path).read_text(encoding="utf-8"))
     cells = nb["cells"]
     src = ["".join(c["source"]) for c in cells]
@@ -332,6 +364,8 @@ def build(base_path, out_path, smoke=False):
     new.insert(i_contr + 1, code(module))
     if smoke:
         new.insert(i_cfg, code(SMOKE_ENV))
+    if env:
+        new.insert(i_cfg, code(env_cell(env)))
     new[0] = header
     for k, c in enumerate(new):
         c["id"] = f"m1-{k:02d}"
@@ -347,8 +381,11 @@ def main(argv=None):
     ap.add_argument("--base", type=Path, required=True, help="Member 7's pooling_kaggle_v10.ipynb")
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--smoke", action="store_true")
+    ap.add_argument("--env", action="append", default=[], metavar="KEY=VALUE",
+                    help="bake a setting into the notebook, e.g. --env M1_A2_SEEDS=0,1 (repeatable)")
     a = ap.parse_args(argv)
-    n = build(a.base, a.out, a.smoke)
+    env = dict(kv.split("=", 1) for kv in a.env)
+    n = build(a.base, a.out, a.smoke, env)
     print(f"wrote {a.out} ({n} cells{', smoke test' if a.smoke else ''})")
 
 
