@@ -183,6 +183,38 @@ class ConditionedRetriever(nn.Module):
         return F.normalize(self.m_proj(self.mol(bits)).float(), dim=-1)
 
 
+class _Dim:
+    def __init__(self, out_features):
+        self.out_features = out_features
+
+
+class RetrieverEnsemble(nn.Module):
+    """Several trained ConditionedRetrievers (e.g. seeds) behind the same interface.
+
+    Spectrum vectors are concatenated; query and molecule vectors are the members' unit vectors concatenated and
+    divided by sqrt(k), so a query . molecule dot product is the members' mean cosine.
+    """
+
+    def __init__(self, members):
+        super().__init__()
+        self.members = nn.ModuleList(members)
+        self.widths = [m.width for m in members]
+        self.width = sum(self.widths)
+        emb = sum(m.q_proj.out_features for m in members)
+        self.q_proj = self.m_proj = _Dim(emb)
+        self.norm = math.sqrt(len(members))
+
+    def spectra(self, mz, intensity, precursor, adduct, cond):
+        return torch.cat([m.spectra(mz, intensity, precursor, adduct, cond) for m in self.members], dim=-1)
+
+    def query(self, h, mask):
+        outs = [m.query(hi, mask) for m, hi in zip(self.members, torch.split(h, self.widths, dim=-1), strict=True)]
+        return torch.cat([q for q, _ in outs], dim=-1) / self.norm, torch.stack([f for _, f in outs]).mean(0)
+
+    def molecules(self, bits):
+        return torch.cat([m.molecules(bits) for m in self.members], dim=-1) / self.norm
+
+
 def condition_matrix(collision_energy, instrument, mode) -> np.ndarray:
     """(N, 4) float32 conditions from per-spectrum collision energy (eV, NaN = unknown), instrument and ion mode."""
     ce = np.asarray(collision_energy, dtype=np.float64)
