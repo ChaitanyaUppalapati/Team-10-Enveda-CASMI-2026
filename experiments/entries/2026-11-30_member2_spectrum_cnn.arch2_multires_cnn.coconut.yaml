@@ -12,3 +12,6 @@ notes: >-
   COCONUT structure pools, 10 ppm precursor/adduct matching, nearest-mass
   fills, and a CNN reciprocal-rank weight of 0.25.
   Kaggle run https://www.kaggle.com/code/yuyaoding/member-2-multi-resolution-cnn-with-coconut?scriptVersionId=376123134
+
+  On the exploratory shared-validation holdout, MRR@25 was 0.1746 overall (n=1456),
+  0.3509 for Class 1 (n=707) and 0.0081 for Class 2 (n=749).

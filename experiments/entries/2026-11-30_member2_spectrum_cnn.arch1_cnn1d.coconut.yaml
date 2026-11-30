@@ -10,3 +10,6 @@ notes: >-
   Public leaderboard MRR@25 from Kaggle Notebook Version 2.
   Adds the CC0 COCONUT November 2026 snapshot using the team builder. Uses the same 10 ppm filter, epoch-5 checkpoint, and 0.25 CNN rank weight as the mass-prior run.
   Kaggle run https://www.kaggle.com/code/yuyaoding/member2-cnn-coconut?scriptVersionId=376105837
+
+  On the exploratory shared-validation holdout, MRR@25 was 0.1759 overall (n=1456),
+  0.3536 for Class 1 (n=707) and 0.0082 for Class 2 (n=749).
