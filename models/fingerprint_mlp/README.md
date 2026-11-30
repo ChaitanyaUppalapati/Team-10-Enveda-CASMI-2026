@@ -67,7 +67,7 @@ Validation: Member 3's `casmi-split-v1`, balanced MRR@25 (same split, pool and r
 |---|---|---|---|---|---|---|
 | v10 (Member 7) | team pipeline | | | 0.825 | 0.874 | 0.343 |
 | m1 v1 | + Architectures 1 and 2 | 0.671 | 0.752 | 0.835 | 0.875 | **0.302** |
-| m1 v3 | Architecture 3 (debate consensus) | | 0.828 (Arch 3) | 0.855 | 0.886 | not submitted (NO-GO) |
+| m1 v3 | Architecture 3 (debate consensus) | | 0.828 (Arch 3) | 0.855 | 0.886 | **0.316** |
 
 m1 v1 details (Kaggle 2x T4, 179 min, one submission for both architectures):
 
@@ -101,5 +101,8 @@ m1 v3 details (Kaggle 2x T4, 184 min; `results/m1_v3_summary.json`). Selection m
   changed test top-1) passed. **Gate 4 failed**: Arch 3 core puts an enveda-180 synthetic structure at test top-1 for
   92.8% of test molecules, against 89.0% for v1 and a 52.6% base rate in the candidate windows. The gate needed at
   most 0.8 x v1. So the model still prefers synthetic chemistry on timsTOF test spectra, although the instrument flag
-  is gone; the synthetic penalty rewrites 326 of 400 test top-1 in the submission file. Per the plan, the run was not
-  submitted.
+  is gone; the synthetic penalty rewrites 326 of 400 test top-1 in the submission file.
+- **Leaderboard 0.316** (submitted despite the gate, on request): up from v1's 0.302, still below v10's 0.343. The
+  gate was right that the run would not beat v10: validation rose on every slice, including NP-proxy, but the leaderboard
+  did not follow. Removing the flag recovered part of the v1 loss; the remaining gap is consistent with the model's
+  preference for synthetic structures on test, which neither NP-proxy nor balanced validation measures.
