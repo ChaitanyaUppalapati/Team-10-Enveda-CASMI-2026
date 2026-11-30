@@ -1,0 +1,9 @@
+date: "2026-11-29"
+member: 1
+model_id: "fingerprint_mlp.arch2_mlp_adduct_ce"
+version: "v3"
+change: "Arch 3 (debate consensus): Arch 2 without the timsTOF flag, isomer-first negatives with validation keys banned, timsTOF-like augmentation, CE dropout 0.15, 0.5 BCE; choices on 0.5 x balanced + 0.5 x NP-proxy"
+val_mrr: 0.8278
+lb_score: 0.316
+submitted: true
+notes: "casmi-split-v1 balanced MRR@25. Own first stage 0.8278 (NP-proxy 0.6855; provenance-bias arm 0.7892, unused); team first stage 0.8218; fused with Arch 3 weight 1.5 -> 0.8551 (NP 0.7285); reranker features used: + member 1 MLPs (0.8895, NP 0.7384 vs + contrastive transformer 0.8817, NP 0.7343); reranked 0.8857. Check 0: v1 Arch 2 with the flag off rose from NP 0.431 to 0.607. Gate 4 failed (Arch 3 test top-1 is enveda-180 synthetic for 92.8% vs v1 89.0%), submitted on request. Submission: reranked+syn, runtime 183.6 min on Kaggle 2x T4. Pipeline: Member 7's v10 + Member 1's Arch 3."

@@ -1,0 +1,800 @@
+{
+  "date": "2026-11-29 08:24",
+  "runtime_min": 183.6,
+  "gpus": [
+    "Tesla T4",
+    "Tesla T4"
+  ],
+  "quick": false,
+  "seeds": [
+    0
+  ],
+  "best": "reranked+syn",
+  "submit": "reranked+syn",
+  "best_fp": "fused",
+  "coverage": {
+    "pool_size": 1097770,
+    "extra_candidates": 821960,
+    "val_candidates_median": 96.0,
+    "test_candidates_median": 133.0,
+    "test_molecules_with_no_candidate": 0,
+    "external_structures_added": 821960,
+    "np_examples_in_external": 1.0,
+    "val_answers_in_external": 0.409,
+    "np_examples_in_coconut": 0.036,
+    "val_answers_in_coconut": 0.102,
+    "np_examples_in_pubchemlite": 0.964,
+    "val_answers_in_pubchemlite": 0.307,
+    "pool_share_curated": 0.782
+  },
+  "gate": {
+    "alt": "B2",
+    "tau": 0.9904119959683158,
+    "in_sample": 0.8568,
+    "cross_fitted": 0.8568,
+    "share_gated_val": 0.0704,
+    "share_gated_test": 0.995
+  },
+  "chosen": {
+    "pubchem": true,
+    "beta": 0.0,
+    "w": 0.2,
+    "mrr_curated": 0.6565,
+    "mrr_other": 0.7749,
+    "est_LB": 0.2589
+  },
+  "rerank": {
+    "K": 100,
+    "seeds": [
+      0,
+      1,
+      2
+    ],
+    "documentation": false,
+    "first_stage": "fused",
+    "contrastive_features": true,
+    "member1_features": true,
+    "features": "+ member 1 MLPs",
+    "answer_in_lineup": 0.9948,
+    "bonus": 1.0,
+    "ablation": [
+      {
+        "features": "no reranker (stage 1)",
+        "balanced_MRR": 0.8551,
+        "np_proxy_MRR": 0.7285
+      },
+      {
+        "features": "first stage only",
+        "balanced_MRR": 0.8476,
+        "np_proxy_MRR": 0.697
+      },
+      {
+        "features": "+ fingerprint likelihood",
+        "balanced_MRR": 0.8492,
+        "np_proxy_MRR": 0.7253
+      },
+      {
+        "features": "+ exact masses & losses",
+        "balanced_MRR": 0.8514,
+        "np_proxy_MRR": 0.7279
+      },
+      {
+        "features": "+ bond cleavage",
+        "balanced_MRR": 0.8631,
+        "np_proxy_MRR": 0.7289
+      },
+      {
+        "features": "+ library (all)",
+        "balanced_MRR": 0.8806,
+        "np_proxy_MRR": 0.7195
+      },
+      {
+        "features": "+ contrastive transformer",
+        "balanced_MRR": 0.8817,
+        "np_proxy_MRR": 0.7343
+      },
+      {
+        "features": "+ member 1 MLPs",
+        "balanced_MRR": 0.8895,
+        "np_proxy_MRR": 0.7384
+      }
+    ],
+    "loss": [
+      {
+        "category": "answer not in line-up",
+        "molecules": 15,
+        "mrr_lost": 15.0,
+        "share_of_loss": 0.045
+      },
+      {
+        "category": "beaten by a different formula",
+        "molecules": 30,
+        "mrr_lost": 23.67,
+        "share_of_loss": 0.071
+      },
+      {
+        "category": "beaten by same-formula isomer",
+        "molecules": 436,
+        "mrr_lost": 294.596937671443,
+        "share_of_loss": 0.884
+      },
+      {
+        "category": "rank 1",
+        "molecules": 2431,
+        "mrr_lost": 0.0,
+        "share_of_loss": 0.0
+      }
+    ]
+  },
+  "channel": {
+    "error": "RuntimeError('documentation prior not available (RuntimeError(\"off in v9 (POOL_USE_DOCS=0): v8 with it scored 0.276 vs v7\\'s 0.281\"))')"
+  },
+  "contrastive": {
+    "attention_top_weight": 0.312,
+    "uniform_top_weight": 0.242,
+    "params_M": 7.48,
+    "seeds": [
+      0,
+      1
+    ],
+    "seed_errors": {},
+    "e180_keep": 0.5,
+    "per_seed_val_MRR": {
+      "seed 0": 0.775,
+      "seed 1": 0.7703
+    },
+    "fuse_weights": {
+      "0.5": 0.7824,
+      "1.0": 0.8087,
+      "1.5": 0.8196,
+      "2.0": 0.8218
+    },
+    "fuse_weight": 2.0,
+    "epochs_run": {
+      "0": 18,
+      "1": 18
+    },
+    "minutes": {
+      "0": 39.2,
+      "1": 37.8
+    },
+    "first_stage_val_MRR": {
+      "mean_tuned": 0.727,
+      "clip": 0.7968,
+      "clip_mean": 0.7921,
+      "fused": 0.8218
+    },
+    "features_from": "attention"
+  },
+  "synthetic_penalty": {
+    "on": true,
+    "tier_A": 182897,
+    "tier_B": 80794,
+    "applied_to": "reranked",
+    "test_top1_changed": 326,
+    "test_top1_tier_A": 328,
+    "test_top1_tier_B": 6,
+    "test_top25_share_A": 0.3861,
+    "test_top25_share_B": 0.0514,
+    "val_what_if": {
+      "balanced": [
+        0.8857,
+        0.5522
+      ],
+      "class 1": [
+        0.891,
+        0.8015
+      ],
+      "class 2": [
+        0.8804,
+        0.303
+      ],
+      "np proxy": [
+        0.7442,
+        0.7537
+      ]
+    }
+  },
+  "member1": {
+    "collision_energy_known": {
+      "tr": 0.901,
+      "va": 0.88,
+      "te": 1.0
+    },
+    "timsTOF_share": {
+      "tr": 0.621,
+      "va": 0.38,
+      "te": 1.0
+    },
+    "np_halves": {
+      "S": 134,
+      "R": 116
+    },
+    "banned_negatives": 2912,
+    "m3_core": {
+      "seeds": [
+        0,
+        1
+      ],
+      "per_seed_best_ckpt": {
+        "0": 0.7207,
+        "1": 0.7337
+      },
+      "epochs": {
+        "0": 24,
+        "1": 24
+      },
+      "minutes": {
+        "0": 18.43,
+        "1": 18.46
+      },
+      "bias_table": {}
+    },
+    "m3_bias": {
+      "seeds": [
+        0,
+        1
+      ],
+      "per_seed_best_ckpt": {
+        "0": 0.6499,
+        "1": 0.6737
+      },
+      "epochs": {
+        "0": 24,
+        "1": 24
+      },
+      "minutes": {
+        "0": 18.48,
+        "1": 18.5
+      },
+      "bias_table": {
+        "0": [
+          [
+            -2.0929999351501465,
+            2.371999979019165,
+            2.2780001163482666,
+            -2.9649999141693115
+          ],
+          [
+            2.4800000190734863,
+            -2.361999988555908,
+            -1.4049999713897705,
+            -2.6530001163482666
+          ]
+        ],
+        "1": [
+          [
+            -2.0999999046325684,
+            2.380000114440918,
+            2.2799999713897705,
+            -2.9609999656677246
+          ],
+          [
+            2.4830000400543213,
+            -2.365000009536743,
+            -1.4229999780654907,
+            -2.6489999294281006
+          ]
+        ]
+      }
+    },
+    "params_M": 36.66,
+    "errors": {},
+    "check0": {
+      "v1_prior": {
+        "balanced": 0.1008,
+        "np": 0.0678,
+        "np_S": 0.0658,
+        "np_R": 0.0701,
+        "composite": 0.0833
+      },
+      "v1_as_trained": {
+        "balanced": 0.7405,
+        "np": 0.4309,
+        "np_S": 0.4303,
+        "np_R": 0.4317,
+        "composite": 0.5854,
+        "np_R_ci": [
+          0.371,
+          0.4962
+        ]
+      },
+      "v1_flag_off": {
+        "balanced": 0.7186,
+        "np": 0.6066,
+        "np_S": 0.5954,
+        "np_R": 0.6196,
+        "composite": 0.657,
+        "np_R_ci": [
+          0.5499,
+          0.6887
+        ]
+      },
+      "v1_ce_hidden": {
+        "balanced": 0.7272,
+        "np": 0.4541,
+        "np_S": 0.4426,
+        "np_R": 0.4674,
+        "composite": 0.5849,
+        "np_R_ci": [
+          0.4001,
+          0.5356
+        ]
+      }
+    },
+    "diagnosis": {
+      "np_gain_flag_off": 0.1757,
+      "confirmed": true
+    },
+    "alpha": {
+      "m3_core": 0.0,
+      "m3_bias": 0.0,
+      "v1_as_trained": 0.25,
+      "v1_flag_off": 0.0,
+      "v1_ce_hidden": 0.0
+    },
+    "standalone": {
+      "m3_core": {
+        "balanced": 0.8278,
+        "np": 0.6855,
+        "np_S": 0.6832,
+        "np_R": 0.688,
+        "composite": 0.7555,
+        "np_R_ci": [
+          0.6245,
+          0.7514
+        ]
+      },
+      "m3_bias": {
+        "balanced": 0.7892,
+        "np": 0.5722,
+        "np_S": 0.5572,
+        "np_R": 0.5894,
+        "composite": 0.6732,
+        "np_R_ci": [
+          0.522,
+          0.6573
+        ]
+      },
+      "v1_as_trained": {
+        "balanced": 0.7405,
+        "np": 0.4309,
+        "np_S": 0.4303,
+        "np_R": 0.4317,
+        "composite": 0.5854,
+        "np_R_ci": [
+          0.371,
+          0.4962
+        ]
+      },
+      "v1_flag_off": {
+        "balanced": 0.7186,
+        "np": 0.6066,
+        "np_S": 0.5954,
+        "np_R": 0.6196,
+        "composite": 0.657,
+        "np_R_ci": [
+          0.5499,
+          0.6887
+        ]
+      },
+      "v1_ce_hidden": {
+        "balanced": 0.7272,
+        "np": 0.4541,
+        "np_S": 0.4426,
+        "np_R": 0.4674,
+        "composite": 0.5849,
+        "np_R_ci": [
+          0.4001,
+          0.5356
+        ]
+      }
+    },
+    "best_arm": "m3_core",
+    "baseline": "v1_flag_off",
+    "use": [
+      "m3_core",
+      "m3_bias"
+    ],
+    "fuse_base": "fused",
+    "fuse_weights": [
+      1.5,
+      0.0
+    ],
+    "fused": {
+      "balanced": 0.8551,
+      "np": 0.7285,
+      "np_S": 0.7104,
+      "np_R": 0.7495,
+      "composite": 0.7828
+    },
+    "team_first_stage": {
+      "balanced": 0.8218,
+      "np": 0.6832,
+      "np_S": 0.6583,
+      "np_R": 0.7119,
+      "composite": 0.74
+    },
+    "fuse_grid": {
+      "0.0,0.0": 0.74,
+      "0.0,0.5": 0.7665,
+      "0.0,1.0": 0.7689,
+      "0.0,1.5": 0.7624,
+      "0.5,0.0": 0.7695,
+      "0.5,0.5": 0.7753,
+      "0.5,1.0": 0.7754,
+      "0.5,1.5": 0.7728,
+      "1.0,0.0": 0.7807,
+      "1.0,0.5": 0.78,
+      "1.0,1.0": 0.7792,
+      "1.0,1.5": 0.7759,
+      "1.5,0.0": 0.7828,
+      "1.5,0.5": 0.7789,
+      "1.5,1.0": 0.7788,
+      "1.5,1.5": 0.7775
+    },
+    "first_stage_val_MRR": {
+      "m3_core": 0.8278,
+      "m3_bias": 0.7892,
+      "v1_as_trained": 0.7405,
+      "v1_flag_off": 0.7186,
+      "v1_ce_hidden": 0.7272,
+      "fused": 0.8551,
+      "team": 0.8218
+    },
+    "gates": {
+      "1_np_R": {
+        "value": 0.688,
+        "ci": [
+          0.6245,
+          0.7514
+        ],
+        "baseline": 0.6196,
+        "pass": true
+      },
+      "2_np_with_penalty": {
+        "arm": {
+          "balanced": 0.5781,
+          "np": 0.711,
+          "np_S": 0.7077,
+          "np_R": 0.7147,
+          "composite": 0.6429
+        },
+        "baseline": {
+          "balanced": 0.4869,
+          "np": 0.621,
+          "np_S": 0.6084,
+          "np_R": 0.6355,
+          "composite": 0.5476
+        },
+        "keys": [
+          "np"
+        ],
+        "pass": true
+      },
+      "4_tier_A_top1": {
+        "arm": 0.9275,
+        "base_rate": 0.5264,
+        "v1": 0.89,
+        "pass": false
+      },
+      "3_reranker": {
+        "sets": {
+          "first stage only": {
+            "balanced": 0.8476,
+            "np": 0.697,
+            "np_S": 0.6688,
+            "np_R": 0.7297,
+            "composite": 0.7582
+          },
+          "+ fingerprint likelihood": {
+            "balanced": 0.8492,
+            "np": 0.7253,
+            "np_S": 0.6952,
+            "np_R": 0.7602,
+            "composite": 0.7722
+          },
+          "+ exact masses & losses": {
+            "balanced": 0.8514,
+            "np": 0.7279,
+            "np_S": 0.7072,
+            "np_R": 0.7518,
+            "composite": 0.7793
+          },
+          "+ bond cleavage": {
+            "balanced": 0.8631,
+            "np": 0.7289,
+            "np_S": 0.6851,
+            "np_R": 0.7796,
+            "composite": 0.7741
+          },
+          "+ library (all)": {
+            "balanced": 0.8806,
+            "np": 0.7195,
+            "np_S": 0.671,
+            "np_R": 0.7757,
+            "composite": 0.7758
+          },
+          "+ contrastive transformer": {
+            "balanced": 0.8817,
+            "np": 0.7343,
+            "np_S": 0.701,
+            "np_R": 0.7729,
+            "composite": 0.7913
+          },
+          "+ member 1 MLPs": {
+            "balanced": 0.8895,
+            "np": 0.7384,
+            "np_S": 0.7259,
+            "np_R": 0.7529,
+            "composite": 0.8077
+          }
+        },
+        "chosen": "+ member 1 MLPs",
+        "pass": true
+      },
+      "5_changed_top1": {
+        "changed": 237,
+        "pass": true
+      }
+    },
+    "go": false
+  },
+  "isomer_heavy_share": 0.8015,
+  "tuning_top": [
+    {
+      "pubchem": true,
+      "beta": 0.0,
+      "w": 0.2,
+      "mrr_curated": 0.6565,
+      "mrr_other": 0.7749,
+      "est_LB": 0.2589
+    },
+    {
+      "pubchem": true,
+      "beta": 0.0,
+      "w": 0.1,
+      "mrr_curated": 0.6557,
+      "mrr_other": 0.7744,
+      "est_LB": 0.2587
+    },
+    {
+      "pubchem": true,
+      "beta": 0.0,
+      "w": 0.4,
+      "mrr_curated": 0.6538,
+      "mrr_other": 0.7698,
+      "est_LB": 0.2577
+    },
+    {
+      "pubchem": true,
+      "beta": 0.0,
+      "w": 0.0,
+      "mrr_curated": 0.6529,
+      "mrr_other": 0.7672,
+      "est_LB": 0.2572
+    },
+    {
+      "pubchem": true,
+      "beta": 0.05,
+      "w": 0.2,
+      "mrr_curated": 0.6726,
+      "mrr_other": 0.6793,
+      "est_LB": 0.2561
+    },
+    {
+      "pubchem": true,
+      "beta": 0.05,
+      "w": 0.1,
+      "mrr_curated": 0.671,
+      "mrr_other": 0.6748,
+      "est_LB": 0.2553
+    },
+    {
+      "pubchem": true,
+      "beta": 0.05,
+      "w": 0.4,
+      "mrr_curated": 0.668,
+      "mrr_other": 0.6777,
+      "est_LB": 0.2546
+    },
+    {
+      "pubchem": true,
+      "beta": 0.0,
+      "w": 0.8,
+      "mrr_curated": 0.642,
+      "mrr_other": 0.749,
+      "est_LB": 0.2525
+    },
+    {
+      "pubchem": true,
+      "beta": 0.05,
+      "w": 0.0,
+      "mrr_curated": 0.6657,
+      "mrr_other": 0.6596,
+      "est_LB": 0.2525
+    },
+    {
+      "pubchem": false,
+      "beta": 0.0,
+      "w": 0.2,
+      "mrr_curated": 0.6565,
+      "mrr_other": 0.7749,
+      "est_LB": 0.2512
+    }
+  ],
+  "validation": {
+    "reranked": {
+      "balanced": 0.8857,
+      "honest": 0.8857,
+      "class 1": 0.891,
+      "class 2": 0.8804,
+      "np proxy": 0.7442,
+      "isomer-heavy": 0.8759
+    },
+    "gated B2": {
+      "balanced": 0.8568,
+      "honest": 0.8568,
+      "class 1": 0.8907,
+      "class 2": 0.8229,
+      "np proxy": 0.7285,
+      "isomer-heavy": 0.8437
+    },
+    "fused": {
+      "balanced": 0.8551,
+      "honest": 0.8551,
+      "class 1": 0.8844,
+      "class 2": 0.8258,
+      "np proxy": 0.7285,
+      "isomer-heavy": 0.8421
+    },
+    "m3_core": {
+      "balanced": 0.8278,
+      "honest": 0.8278,
+      "class 1": 0.8681,
+      "class 2": 0.7874,
+      "np proxy": 0.6855,
+      "isomer-heavy": 0.8104
+    },
+    "clip": {
+      "balanced": 0.7968,
+      "honest": 0.7968,
+      "class 1": 0.8308,
+      "class 2": 0.7628,
+      "np proxy": 0.6462,
+      "isomer-heavy": 0.7733
+    },
+    "clip_mean": {
+      "balanced": 0.7921,
+      "honest": 0.7921,
+      "class 1": 0.8271,
+      "class 2": 0.7571,
+      "np proxy": 0.645,
+      "isomer-heavy": 0.7684
+    },
+    "m3_bias": {
+      "balanced": 0.7892,
+      "honest": 0.7892,
+      "class 1": 0.8068,
+      "class 2": 0.7717,
+      "np proxy": 0.5722,
+      "isomer-heavy": 0.7678
+    },
+    "v1_as_trained": {
+      "balanced": 0.7405,
+      "honest": 0.7405,
+      "class 1": 0.7674,
+      "class 2": 0.7136,
+      "np proxy": 0.4309,
+      "isomer-heavy": 0.7111
+    },
+    "v1_ce_hidden": {
+      "balanced": 0.7272,
+      "honest": 0.7272,
+      "class 1": 0.777,
+      "class 2": 0.6774,
+      "np proxy": 0.4541,
+      "isomer-heavy": 0.6942
+    },
+    "mean_tuned": {
+      "balanced": 0.727,
+      "honest": 0.727,
+      "class 1": 0.7433,
+      "class 2": 0.7106,
+      "np proxy": 0.6276,
+      "isomer-heavy": 0.7104
+    },
+    "attention_head": {
+      "balanced": 0.7242,
+      "honest": 0.7242,
+      "class 1": 0.7424,
+      "class 2": 0.7059,
+      "np proxy": 0.6508,
+      "isomer-heavy": 0.7055
+    },
+    "v1_flag_off": {
+      "balanced": 0.7186,
+      "honest": 0.7186,
+      "class 1": 0.7979,
+      "class 2": 0.6392,
+      "np proxy": 0.6066,
+      "isomer-heavy": 0.6867
+    },
+    "mean": {
+      "balanced": 0.7014,
+      "honest": 0.7014,
+      "class 1": 0.7055,
+      "class 2": 0.6974,
+      "np proxy": 0.6335,
+      "isomer-heavy": 0.6832
+    },
+    "reranked+syn": {
+      "balanced": 0.5522,
+      "honest": 0.5522,
+      "class 1": 0.8015,
+      "class 2": 0.303,
+      "np proxy": 0.7537,
+      "isomer-heavy": 0.5084
+    },
+    "fusion(B2 x1.0)": {
+      "balanced": 0.5382,
+      "honest": 0.5382,
+      "class 1": 0.8971,
+      "class 2": 0.1794,
+      "np proxy": 0.584,
+      "isomer-heavy": 0.4766
+    },
+    "fusion(B2 x2.0)": {
+      "balanced": 0.4865,
+      "honest": 0.4865,
+      "class 1": 0.8838,
+      "class 2": 0.0892,
+      "np proxy": 0.542,
+      "isomer-heavy": 0.4229
+    },
+    "B2": {
+      "balanced": 0.4652,
+      "honest": 0.4652,
+      "class 1": 0.8702,
+      "class 2": 0.0603,
+      "np proxy": 0.5159,
+      "isomer-heavy": 0.4063
+    },
+    "B1": {
+      "balanced": 0.2653,
+      "honest": 0.2653,
+      "class 1": 0.4436,
+      "class 2": 0.0871,
+      "np proxy": 0.3559,
+      "isomer-heavy": 0.1781
+    }
+  },
+  "config": {
+    "enc": {
+      "n_bins": 1200,
+      "width": 2048,
+      "depth": 4,
+      "dropout": 0.2
+    },
+    "enc_epochs": 30,
+    "pool_epochs": 15,
+    "clip": {
+      "d": 256,
+      "layers": 4,
+      "heads": 8,
+      "emb": 256
+    },
+    "clip_epochs": 18,
+    "clip_peaks": 64,
+    "clip_neg": 31,
+    "clip_seeds": [
+      0,
+      1
+    ],
+    "clip_e180_keep": 0.5,
+    "per_structure": 16,
+    "ppm": 10.0,
+    "fp_bits": 2048,
+    "b2": true
+  }
+}
