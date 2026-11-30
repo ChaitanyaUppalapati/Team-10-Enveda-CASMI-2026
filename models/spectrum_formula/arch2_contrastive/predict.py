@@ -26,7 +26,7 @@ from casmi.utils import load_config, load_paths  # noqa: E402
 
 def load_model(cfg: dict, n_bits: int, device):
     ckpt = torch.load(checkpoint_path(cfg), map_location=device)
-    model = build_model(cfg, n_bits).to(device)
+    model = build_model(cfg, cfg["data"].get("n_bits", n_bits)).to(device)
     model.load_state_dict(ckpt["state"])
     return model.eval()
 
@@ -35,8 +35,8 @@ def predict(cfg: dict, split: str, proto: team.Protocol | None = None):
     """Return ``(rankings, queries, truth_table_or_None, proto)`` for ``split`` (``val`` or ``test``)."""
     proto = proto or build_protocol(cfg)
     device = pick_device(cfg["train"].get("device", "auto"))
-    ensemble = cfg["predict"].get("ensemble")
-    if ensemble:  # several saved models, averaged; each keeps its own saved architecture
+    ensemble = cfg["predict"].get("ensemble") or {}
+    if ensemble.get("checkpoints"):  # several saved models, averaged; each keeps its own saved architecture
         model = C.load_checkpoints(ensemble["checkpoints"], proto.cp.FP_BITS, device, cfg["data"])
     else:
         model = load_model(cfg, proto.cp.FP_BITS, device)
