@@ -88,7 +88,7 @@ def load_protocol(data_cfg: dict, external: list[pd.DataFrame] | None = None) ->
     truth = cp.truth_table(queries).reset_index(drop=True)
     assert not lib_mask[queries.row_id.to_numpy()].any(), "validation spectra must not be in the library"
     pool = cp.build_pool(meta, lib_mask, external_candidates(external or []))
-    bits = D.morgan_bits(pool.smiles, data_cfg.get("radius", 2), cp.FP_BITS)
+    bits = D.morgan_bits(pool.smiles, data_cfg.get("radius", 2), data_cfg.get("n_bits", cp.FP_BITS))
     pool_fp = np.packbits(bits, axis=1)
     test, test_path = cp.load_test(data_dir)
     return Protocol(
