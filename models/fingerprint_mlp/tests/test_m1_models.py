@@ -227,3 +227,83 @@ def test_read_row_columns(tmp_path):
     assert ce[0] == 40.0 and ce[1] == 20.0 and np.isnan(ce[2])
     assert list(out["instrument_type"]) == ["timsTOF", "timsTOF", "QTOF"]
     assert pd.isna(out["missing_col"]).all()
+
+
+def test_arch4_stratified_negatives_and_batches():
+    rng = np.random.default_rng(0)
+    pool_mass = np.full(30, 100.0)
+    stratum = np.array([0] * 10 + [1] * 10 + [2] * 10)
+    pos = np.array([2, 25])
+    lo, hi = np.array([0, 0]), np.array([30, 30])
+    ilo, ihi = m1.isomer_bounds(pool_mass, pos)
+    neg, valid = m1.window_negatives(rng, pos, lo, hi, ilo, ihi, n_neg=6, n_iso=3, stratum=stratum)
+    assert neg.shape == (2, 6)
+    for i in range(2):
+        v = neg[i][valid[i]]
+        assert len(v) and (stratum[v] == stratum[pos[i]]).all() and pos[i] not in v and len(set(v)) == len(v)
+    anchors = np.array([0, 0, 0, 1, 1, 2, 2, 2, 2])
+    bs = m1.stratum_batches(rng, rng.permutation(9), anchors, 2)
+    assert all(len(set(anchors[b])) == 1 and len(b) == 2 for b in bs) and len(bs) == 1 + 1 + 2
+
+
+def test_arch4_restyle_keeps_shape_padding_and_sets_ce():
+    torch.manual_seed(0)
+    mz = torch.tensor([[100.0, 200.0, 0.0, 0.0], [120.0, 180.0, 210.0, 0.0]])
+    inten = torch.tensor([[1.0, 0.25, 0.0, 0.0], [1.0, 0.5, 0.3, 0.0]])
+    cond = torch.zeros(2, 3)
+    cond[:, 1] = 1.0
+    sel = torch.tensor([True, False])
+    r_mz, r_in, r_c = m1.restyle_peaks(mz, inten, torch.tensor([300.0, 300.0]), cond, sel, lam=50.0, gamma=0.5,
+                                       ppm=8.0, ce_values=np.array([0.3]))
+    assert r_mz.shape == mz.shape and r_in.shape == inten.shape
+    assert torch.equal(r_mz[1], mz[1]) and torch.equal(r_in[1], inten[1]) and torch.equal(r_c[1], cond[1])
+    assert ((r_in[0] == 0) == (r_mz[0] == 0)).all()
+    assert abs(float(r_c[0, 0]) - 0.3) < 1e-6 and float(r_c[0, 1]) == 0.0
+    assert float(r_in[0].max()) == pytest.approx(1.0)
+    assert float(np.sort(r_in[0].numpy())[-2]) >= 0.5 - 1e-6  # 0.25 ** 0.5, or a borrowed peak below the base
+
+
+def test_arch4_stats_zfuse_natural_features_and_spearman():
+    mz, inten, prec = _spectra()
+    st = m1.input_stats(mz, inten, prec)
+    assert st.shape == (6, len(m1.STAT_NAMES)) and (st[:, 0] == 7).all()
+    assert m1.stats_distance(st, st) == 0.0
+    keep = np.array([True, True, False, True])
+    w = {"a": (np.arange(4), np.array([1.0, 2.0, 100.0, 3.0]))}
+    z = m1.masked_zfuse([w], [1.0], keep)["a"][1]
+    assert abs(z[keep].mean()) < 1e-9 and z[2] > 10
+    f = m1.natural_features("x", [0.1, 0.9, 0.5, 0.3], [True, False, True, True])
+    assert list(f.columns) == m1.natural_feature_names("x")
+    assert np.isnan(f.x_nrank[1]) and f.x_nrank[2] == 1 and f.x_ngap[2] == 0 and f.x_ngap[0] == pytest.approx(-0.4)
+    probe = np.arange(10, dtype=float)
+    win = {"m": (np.arange(10), np.arange(10, dtype=float))}
+    assert m1.spearman_by_window(win, probe, np.ones(10, bool)) == pytest.approx(1.0)
+    assert np.isnan(m1.spearman_by_window(win, probe, np.zeros(10, bool)))
+
+
+def test_arch4_training_options_run():
+    rng = np.random.default_rng(1)
+    n_struct, per = 4, 4
+    pool_mass = np.array([100.0, 100.0, 150.0, 150.0])
+    bits = np.zeros((n_struct, m1.FP_BITS), dtype=np.uint8)
+    for i in range(n_struct):
+        bits[i, i * 50:(i + 1) * 50] = 1
+    pool_fp = np.packbits(bits, axis=1)
+    mz = np.zeros((n_struct * per, 8), np.float32)
+    inten = np.zeros_like(mz)
+    for i in range(n_struct):
+        for j in range(per):
+            mz[i * per + j, :4] = 50 + 20 * i + np.arange(4) * 7
+            inten[i * per + j, :4] = rng.uniform(0.5, 1, 4)
+    spec = {"mz": mz, "intensity": inten, "precursor": np.repeat(pool_mass + 1.007, per).astype(np.float32),
+            "adduct": np.zeros(len(mz), np.int64), "cond": np.zeros((len(mz), 3), np.float32)}
+    keys = [f"k{i}" for i in range(n_struct)]
+    groups = {k: np.arange(i * per, (i + 1) * per) for i, k in enumerate(keys)}
+    model = m1.ConditionedRetriever(n_bins=300, nl_bins=100, width=32, depth=1, emb=16, dropout=0.0, n_cond=3)
+    stratum = np.array([0, 2, 0, 2])
+    rows = np.repeat(stratum == 2, per)
+    model, hist = m1.train_retriever(model, spec, groups, keys, {k: i for i, k in enumerate(keys)}, pool_fp, pool_mass,
+                                     "cpu", epochs=3, batch=2, n_neg=3, ppm=10.0, max_minutes=2, log=lambda r: None,
+                                     n_iso=2, banned=np.zeros(4, bool), stratum=stratum,
+                                     restyle={"rows": rows, "p": 1.0, "lam": 3.0, "gamma": 1.2, "ce": np.array([0.3])})
+    assert len(hist) == 3 and np.isfinite(hist.train_nce).all()

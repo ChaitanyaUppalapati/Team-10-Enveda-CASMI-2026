@@ -347,16 +347,42 @@ exposomics (Sep 2026), the `m1-casmi-v1` notebook output. Accelerator GPU T4 x2,
 """
 
 
-def load_m3_cells():
-    spec = importlib.util.spec_from_file_location("m3_cells", HERE / "m3_cells.py")
+HEADER_M4 = """# Member 1: CASMI on Kaggle, Architecture 4 with a penalty-first pipeline (offline, 2x T4)
+
+**Owner:** Member 1. Built by `models/fingerprint_mlp/notebooks/build_m1_notebook.py --variant m4`.
+
+**Base pipeline (credited):** Member 7's v10 notebook (LB 0.343), run unchanged first: COCONUT + PubChemLite candidate
+pool, Member 3's ResidualMLP, Member 7's contrastive peak transformer, line-up reranker and synthetic-library penalty.
+Its answer is kept as `sub_team_standard.csv`.
+
+**Architecture 4** (`common/m1_models.py`, cells in `notebooks/m4_cells.py`) is the consensus of the second
+three-expert debate (`models/fingerprint_mlp/docs/v4/`). v3 (LB 0.316) won every validation slice and lost on the
+board: the submitted ranking is decided after the synthetic penalty removes tier A, and neither the model nor the
+reranker was trained or selected on that decision. Arch 4 trains Arch 3's flag-free retriever with negatives from the
+anchor's own penalty tier only (two arms: blocked, and blocked + test-matched timsTOF restyling), and the whole
+pipeline runs penalty-first: tier A is removed before fusion, line-ups, gap features and reranker training. Choices are
+made on 0.5 NP-proxy(S) + 0.5 N-lib(S) as submitted; gates G0-G4 pick one of `sub_m1_pf.csv`, `sub_team_pf.csv`
+and `sub_team_standard.csv` as `submission.csv`.
+
+**Attach:** competition data, an RDKit 2026.03.3 cp313 wheel, COCONUT `coconut_csv_lite` (Nov 2026), PubChemLite
+exposomics (Sep 2026), the `m1-casmi-v3` notebook output (v3's checkpoint, the control). GPU T4 x2, internet off.
+"""
+
+
+def load_cells(name):
+    spec = importlib.util.spec_from_file_location(name, HERE / f"{name}.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
 
 
 def build(base_path, out_path, smoke=False, env=None, variant="v1"):
-    if variant == "m3":
-        c3 = load_m3_cells()
+    if variant == "m4":
+        c3 = load_cells("m4_cells")
+        header_txt, config, smoke_env = HEADER_M4, c3.CONFIG, c3.SMOKE_ENV
+        train_cell, score_cell = c3.TRAIN_CELL, c3.SCORE_CELL
+    elif variant == "m3":
+        c3 = load_cells("m3_cells")
         header_txt, config, smoke_env = HEADER_M3, c3.CONFIG, c3.SMOKE_ENV
         train_cell, score_cell, r_vec, r_feats, r_sets = (c3.TRAIN_CELL, c3.SCORE_CELL, c3.RERANK_VEC,
                                                           c3.RERANK_FEATS, c3.RERANK_SETS)
@@ -384,6 +410,8 @@ def build(base_path, out_path, smoke=False, env=None, variant="v1"):
     src[i_full] = replace_once(src[i_full], "best, best_state = vl, {", "best, best_state = crit, {", "full.py fix")
     src[i_cfg] = src[i_cfg] + "\n" + config
     r = src[i_rerank]
+    if variant == "m4":  # the team reranker runs unchanged (standard); Arch 4 enters in the penalty-first cell
+        r_vec = r_feats = r_sets = ""
     r = replace_once(r, "    # library score of every candidate", r_vec + "    # library score of every candidate",
                      "reranker vectors")
     r = replace_once(r, '            t.insert(0, "cand", cand)', r_feats + '            t.insert(0, "cand", cand)',
@@ -402,6 +430,8 @@ def build(base_path, out_path, smoke=False, env=None, variant="v1"):
     # insert from the back so earlier indices stay valid
     if variant == "m3":
         new.insert(i_submit + 1, code(c3.FINAL_CELL))
+    elif variant == "m4":
+        new.insert(i_submit + 1, code(c3.PF_CELL))
     new.insert(i_arch3 + 1, code(score_cell))
     new.insert(i_stage_a + 1, code(train_cell))
     new.insert(i_contr + 1, code(module))
@@ -424,8 +454,9 @@ def main(argv=None):
     ap.add_argument("--base", type=Path, required=True, help="Member 7's pooling_kaggle_v10.ipynb")
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--smoke", action="store_true")
-    ap.add_argument("--variant", choices=["v1", "m3"], default="v1",
-                    help="v1: Architectures 1 + 2 (m1_kaggle_v1/v2); m3: Architecture 3, the debate consensus")
+    ap.add_argument("--variant", choices=["v1", "m3", "m4"], default="v1",
+                    help="v1: Architectures 1 + 2; m3: Architecture 3 (first debate); m4: Architecture 4 (second "
+                         "debate, penalty-first)")
     ap.add_argument("--env", action="append", default=[], metavar="KEY=VALUE",
                     help="bake a setting into the notebook, e.g. --env M1_A2_SEEDS=0,1 (repeatable)")
     a = ap.parse_args(argv)
