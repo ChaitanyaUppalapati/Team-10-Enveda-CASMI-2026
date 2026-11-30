@@ -1,0 +1,14 @@
+date: 2026-11-29
+member: 2
+model_id: spectrum_cnn.arch1_cnn1d
+version: kaggle-v2
+change: "Offline Kaggle submission with the retrained 1D CNN and a training-derived structure pool"
+val_mrr: null
+lb_score: 0.027
+submitted: true
+notes: >-
+  Public leaderboard MRR@25 from Kaggle Notebook Version 2.
+  The notebook uses the epoch-5 checkpoint from the fresh 1D CNN retrain
+  and scores candidates generated from train.parquet with 10 ppm
+  precursor/adduct matching and nearest-mass fills.
+  Kaggle run https://www.kaggle.com/code/yuyaoding/notebook72cc69f5a8?scriptVersionId=376078941
