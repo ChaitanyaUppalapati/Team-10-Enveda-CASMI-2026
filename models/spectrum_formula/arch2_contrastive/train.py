@@ -52,7 +52,11 @@ def rank_split(
     specs = [C.embed_spectra(m, *arrays, device) for m in models]
     aggregated = [C.aggregate_embeddings(queries.molecule_id, spec) for spec in specs]
     mol_ids, mol_embs = aggregated[0][0], [a[1] for a in aggregated]
-    pool_embs = [C.embed_pool(m, proto.pool_fp, device, pool_bits=pool_bits) for m in models]
+    own_bits = proto.pool_fp.shape[1] * 8  # the cached on-device bits (pool_bits) only fit models of this size
+    pool_embs = [
+        C.embed_pool(m, C.pool_fp_for(proto, m.n_bits), device, pool_bits=pool_bits if m.n_bits == own_bits else None)
+        for m in models
+    ]
     scales = [float(m.scale.item()) for m in models]
     masses = proto.cp.consensus_masses(queries)
     extra = dict(prior_kwargs or {})
@@ -84,7 +88,7 @@ def train(cfg: dict, proto: team.Protocol | None = None) -> Path:
     print(f"protocol: {n:,} train spectra, {len(proto.truth):,} val molecules, pool {len(proto.pool):,} structures, "
           f"device {device} ({time.time() - t0:.0f}s)")  # fmt: skip
 
-    model = build_model(cfg, proto.cp.FP_BITS).to(device)
+    model = build_model(cfg, cfg["data"].get("n_bits", proto.cp.FP_BITS)).to(device)
     opt = torch.optim.AdamW(model.parameters(), lr=tcfg["lr"], weight_decay=tcfg["weight_decay"])
     steps = tcfg["epochs"] * int(np.ceil(n / tcfg["batch_size"]))
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=tcfg["lr"], total_steps=steps)
