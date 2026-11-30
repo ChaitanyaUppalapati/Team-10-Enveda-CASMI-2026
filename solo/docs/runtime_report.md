@@ -6,7 +6,7 @@
 **Bottom line.** Inference on a test set the size of the hidden one (about 400 molecules, 1,500 spectra) takes
 about **30 seconds** and peaks at **about 4 GB of RAM**, on GPU or CPU. The 9-hour Kaggle limit leaves a
 margin of more than **1,000×**. The pipeline has already run successfully on Kaggle offline. Its output is
-identical to the local run.
+identical to the local run. It scored **0.243 on the public leaderboard** (submitted 2026-11-27).
 
 ## What runs at submission time
 
