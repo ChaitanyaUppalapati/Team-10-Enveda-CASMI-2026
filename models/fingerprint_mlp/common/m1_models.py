@@ -395,8 +395,10 @@ def input_stats(mz, intensity, precursor):
 
 
 def stats_distance(a, b):
-    """Mean |standardised difference of means| between two (N, 6) stat tables, standardised by b's spread."""
-    return float(np.mean(np.abs(a.mean(0) - b.mean(0)) / (b.std(0) + 1e-9)))
+    """Mean |standardised difference of means| between two (N, 6) stat tables, standardised by the pooled spread
+    (so a statistic that is constant in one table does not blow up the distance)."""
+    pooled = np.sqrt((a.var(0) + b.var(0)) / 2) + 1e-6
+    return float(np.mean(np.abs(a.mean(0) - b.mean(0)) / pooled))
 
 
 def masked_zfuse(windows, weights, keep):
