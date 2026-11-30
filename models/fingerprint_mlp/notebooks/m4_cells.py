@@ -98,8 +98,7 @@ def m4_metrics(lists, ci=False):
         return round(float(v.mean()), 4) if len(v) else float("nan")
     out = {"np": mean(r, NP_S | NP_R), "np_S": mean(r, NP_S), "np_R": mean(r, NP_R), "nlib_S": mean(r, NLIB_S),
            "nlib_R": mean(r, NLIB_R), "b": mean(rb, NONA), "b_S": mean(rb, NONA_S)}
-    sel = out["b_S"] if FOLD_NLIB else out["nlib_S"]
-    out["composite"] = round(0.5 * out["np_S"] + 0.5 * sel, 4)
+    out["composite"] = round(composite_of(comp_rr(lists)), 4)  # the same number the selection rules use
     if ci:
         v = r[[m for m in r.index if m in NP_R]].to_numpy()
         draws = np.random.default_rng(5).choice(v, size=(2000, len(v))).mean(1) if len(v) else np.zeros(1)
@@ -187,6 +186,7 @@ try:
         _, val_ = m1.window_negatives(np.random.default_rng(0), smp, lo_, hi_, ilo_, ihi_, M4_NEG, M4_ISO, BANNED,
                                       STRATUM)
         b_med = float(np.median(val_.sum(1)))
+    NAT3 = STRATUM == 2  # natural rows by the penalty's tiers, kept for restyling whatever the strata become
     if n_nat < 20000 or b_med < 8:  # fallback: two strata, tier A vs the rest
         STRATUM = np.where(STRATUM == 0, 0, 1).astype(np.int64)
     M1_INFO["strata"] = {"natural_anchors": n_nat, "tier_B_median_valid_negatives": b_med,
@@ -196,35 +196,40 @@ try:
     print("member 1 strata:", M1_INFO["strata"])
 
     # restyling (GPU 1): stratum-N non-timsTOF spectra, fitted label-free to the test spectra's statistics
-    row_nat = STRATUM[np.array([key_index[k] for k in train_rows.inchikey14.astype(str)])] == 2
+    row_nat = NAT3[np.array([key_index[k] for k in train_rows.inchikey14.astype(str)])]
     RS_ROWS = row_nat & (TIMS["tr"] == 0)
-    te_stats = m1.input_stats(te_mz, te_in, te_prec)
-    cand_rows = np.flatnonzero(RS_ROWS)
-    fit_rows = np.random.default_rng(0).choice(cand_rows, size=min(20000, len(cand_rows)), replace=False)
-    f_mz, f_in = torch.as_tensor(data["mz"][fit_rows]), torch.as_tensor(data["intensity"][fit_rows])
-    f_prec = torch.as_tensor(data["precursor"][fit_rows])
-    f_cond = torch.as_tensor(COND3["tr"][fit_rows])
-    ce_test = COND3["te"][:, 0][COND3["te"][:, 1] == 0]
-    d_raw = m1.stats_distance(m1.input_stats(f_mz.numpy(), f_in.numpy(), f_prec.numpy()), te_stats)
-    fit_grid = {}
-    for lam in M4_LAMS:
-        for gam in M4_GAMMAS:
-            torch.manual_seed(0)
-            r_mz, r_in, _ = m1.restyle_peaks(f_mz.clone(), f_in.clone(), f_prec, f_cond, torch.ones(len(fit_rows),
-                                             dtype=torch.bool), lam, gam, 8.0, ce_test)
-            fit_grid[(lam, gam)] = m1.stats_distance(m1.input_stats(r_mz.numpy(), r_in.numpy(), f_prec.numpy()),
-                                                     te_stats)
-    RS_BEST = min(fit_grid, key=fit_grid.get)
-    RS = {"rows": RS_ROWS, "p": 0.5, "lam": RS_BEST[0], "gamma": RS_BEST[1], "ppm": 8.0, "ce": ce_test}
-    M1_INFO["restyle"] = {"rows": int(RS_ROWS.sum()), "lam": RS_BEST[0], "gamma": RS_BEST[1],
-                          "distance_raw": round(d_raw, 4), "distance_best": round(fit_grid[RS_BEST], 4),
-                          "halves": bool(fit_grid[RS_BEST] <= 0.5 * d_raw),
-                          "grid": {f"{k[0]},{k[1]}": round(v, 4) for k, v in fit_grid.items()},
-                          "test_stats": dict(zip(m1.STAT_NAMES, te_stats.mean(0).round(4).tolist(), strict=True)),
-                          "train_stats": dict(zip(m1.STAT_NAMES, m1.input_stats(
-                              f_mz.numpy(), f_in.numpy(), f_prec.numpy()).mean(0).round(4).tolist(), strict=True))}
-    print("member 1 restyling fit:", M1_INFO["restyle"])
-    del f_mz, f_in, f_prec, f_cond
+    RS = None
+    try:
+        te_stats = m1.input_stats(te_mz, te_in, te_prec)
+        cand_rows = np.flatnonzero(RS_ROWS)
+        fit_rows = np.random.default_rng(0).choice(cand_rows, size=min(20000, len(cand_rows)), replace=False)
+        f_mz, f_in = torch.as_tensor(data["mz"][fit_rows]), torch.as_tensor(data["intensity"][fit_rows])
+        f_prec = torch.as_tensor(data["precursor"][fit_rows])
+        f_cond = torch.as_tensor(COND3["tr"][fit_rows])
+        ce_test = COND3["te"][:, 0][COND3["te"][:, 1] == 0]
+        d_raw = m1.stats_distance(m1.input_stats(f_mz.numpy(), f_in.numpy(), f_prec.numpy()), te_stats)
+        fit_grid = {}
+        for lam in M4_LAMS:
+            for gam in M4_GAMMAS:
+                torch.manual_seed(0)
+                r_mz, r_in, _ = m1.restyle_peaks(f_mz.clone(), f_in.clone(), f_prec, f_cond, torch.ones(len(fit_rows),
+                                                 dtype=torch.bool), lam, gam, 8.0, ce_test)
+                fit_grid[(lam, gam)] = m1.stats_distance(m1.input_stats(r_mz.numpy(), r_in.numpy(), f_prec.numpy()),
+                                                         te_stats)
+        RS_BEST = min(fit_grid, key=fit_grid.get)
+        RS = {"rows": RS_ROWS, "p": 0.5, "lam": RS_BEST[0], "gamma": RS_BEST[1], "ppm": 8.0, "ce": ce_test}
+        M1_INFO["restyle"] = {"rows": int(RS_ROWS.sum()), "lam": RS_BEST[0], "gamma": RS_BEST[1],
+                              "distance_raw": round(d_raw, 4), "distance_best": round(fit_grid[RS_BEST], 4),
+                              "halves": bool(fit_grid[RS_BEST] <= 0.5 * d_raw),
+                              "grid": {f"{k[0]},{k[1]}": round(v, 4) for k, v in fit_grid.items()},
+                              "test_stats": dict(zip(m1.STAT_NAMES, te_stats.mean(0).round(4).tolist(), strict=True)),
+                              "train_stats": dict(zip(m1.STAT_NAMES, m1.input_stats(
+                                  f_mz.numpy(), f_in.numpy(), f_prec.numpy()).mean(0).round(4).tolist(), strict=True))}
+        print("member 1 restyling fit:", M1_INFO["restyle"])
+        del f_mz, f_in, f_prec, f_cond
+    except Exception as e:  # a failed fit must not cost the run: GPU 1 is then skipped
+        traceback.print_exc()
+        RS, M1_INFO["restyle"] = None, {"error": repr(e)[:300], "halves": False}
 
     m4_spec = {k: data[k] for k in ("mz", "intensity", "precursor", "adduct")} | {"cond": COND3["tr"]}
     m4_keep = np.array([M4_E180_KEEP if k in TIER_A_KEYS else 1.0 for k in keys_])
@@ -249,6 +254,8 @@ try:
     runs, errors = {"m4_block": {}, "m4_style": {}}, {}
 
     def train_arm(name, device):
+        if name == "m4_style" and RS is None:
+            return
         for seed in M4_SEEDS:
             try:
                 torch.manual_seed(seed)

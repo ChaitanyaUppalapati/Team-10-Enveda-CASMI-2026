@@ -145,3 +145,11 @@ All six amendments are compatible and adopted:
 - **Regime ratio:** reported only.
 - **Second submission:** `sub_team_pf.csv` is submitted from the same run on the same day as `sub_m1_pf.csv`, if
   Kaggle accepts a non-default output file; otherwise one `M1=0` version.
+
+## Implementation notes (moderator)
+- The two-strata fallback fires on this data: only 10,666 of 247,666 training molecules have a natural answer (fewer
+  than 20k), and tier-B windows have a median of 5 valid same-stratum negatives (fewer than 8). Arch 4 therefore
+  trains with strata {tier A} vs {tier B + natural}, as the fallback rule says. Restyling still uses the natural
+  (penalty tier N) non-timsTOF spectra.
+- The smoke run (300 validation molecules, 1-epoch models) exercised every path. Its gate values mean nothing at that
+  size; the trained v3 control dominated the 1-epoch team models there.
