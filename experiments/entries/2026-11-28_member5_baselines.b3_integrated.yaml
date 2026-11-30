@@ -3,7 +3,7 @@ member: 5
 model_id: baselines.b3_integrated
 version: v1
 change: "Add COCONUT candidates and residual MLP fingerprint scores to LightGBM LambdaRank"
-val_mrr: 0.3659
+val_mrr: null
 lb_score: null
 submitted: false
 notes: "Shared validation: 2912 molecules. Local check: 0.6402 MRR@25. Expanded pool without fingerprint: 0.2063. Same trained B3 restricted to original candidates: 0.5807 (exploratory)."
