@@ -35,6 +35,7 @@ class ContrastiveNet(nn.Module):
         temperature: float = 0.07,
     ) -> None:
         super().__init__()
+        self.n_bits = n_bits
         self.spectrum = nn.Sequential(
             nn.Linear(n_bins, hidden), nn.LayerNorm(hidden), nn.GELU(), nn.Dropout(dropout), nn.Linear(hidden, spec_dim)
         )
@@ -103,6 +104,24 @@ def sample_hard_negatives(
         near = pos_idx[narrow, None] + rng.integers(-25, 26, size=(int(narrow.sum()), k))
         idx[narrow] = near
     return np.clip(idx, 0, len(pool_mass) - 1)
+
+
+_POOL_FP_CACHE: dict = {}
+
+
+def pool_fp_for(proto, n_bits: int, radius: int = 2) -> np.ndarray:
+    """Packed pool fingerprints with ``n_bits`` bits: the protocol's own if the size matches, else built once (cached).
+
+    Lets an ensemble mix models trained on different fingerprint sizes (``data.n_bits``).
+    """
+    if proto.pool_fp.shape[1] * 8 == n_bits:
+        return proto.pool_fp
+    key = (id(proto.pool), n_bits, radius)
+    if key not in _POOL_FP_CACHE:
+        from . import data as D
+
+        _POOL_FP_CACHE[key] = np.packbits(D.morgan_bits(proto.pool.smiles, radius, n_bits), axis=1)
+    return _POOL_FP_CACHE[key]
 
 
 @torch.no_grad()
@@ -226,7 +245,7 @@ def load_checkpoints(paths, n_bits: int, device, data_cfg: dict | None = None) -
         if data_cfg is not None and F.spec_args(ckpt["cfg"]["data"]) != F.spec_args(data_cfg):
             got, want = F.spec_args(ckpt["cfg"]["data"]), F.spec_args(data_cfg)
             raise ValueError(f"{path}: spectrum settings {got} differ from {want}")
-        model = build_model(ckpt["cfg"], n_bits).to(device)
+        model = build_model(ckpt["cfg"], ckpt["cfg"]["data"].get("n_bits", n_bits)).to(device)
         model.load_state_dict(ckpt["state"])
         models.append(model.eval())
     return models
