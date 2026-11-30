@@ -1,0 +1,9 @@
+date: 2026-11-27
+member: 6
+model_id: solo.casmi_solo
+version: v1
+change: "Candidate pool from training + COCONUT + PubChemLite + PubChem literature slice (3.26M structures); 4-fold out-of-fold S3 residual MLP (spectrum to Morgan fingerprint); LightGBM LambdaRank reranker over 28 features, trained with 3000 c1 queries"
+val_mrr: null               # not yet evaluated on the team split (casmi-split-v1)
+lb_score: 0.243             # public LB, scored 2026-11-27
+submitted: true
+notes: "EXPLORATORY, on the solo split v1, not the team split: c1 0.851, c2 0.150; weighted 0.19*c1 + 0.81*c2 = 0.284 (LB 0.243). Offline Kaggle notebook: solo/kaggle/casmi_solo_inference.ipynb, about 30 s per run, 4 GB peak RAM."
