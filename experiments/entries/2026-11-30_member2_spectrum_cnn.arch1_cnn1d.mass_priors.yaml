@@ -1,0 +1,12 @@
+date: 2026-11-30
+member: 2
+model_id: spectrum_cnn.arch1_cnn1d
+version: kaggle-mass-priors-v3
+change: "Combine 1D CNN ranks with precursor-mass and reference-count ranks"
+val_mrr: null
+lb_score: 0.089
+submitted: true
+notes: >-
+  Public leaderboard MRR@25 from Kaggle Notebook Version 3.
+  10 ppm candidate search on competition training structures. Reciprocal-rank fusion weights were 0.25 for the CNN and 0.75 for the mass and library ranking.
+  Kaggle run https://www.kaggle.com/code/yuyaoding/member2-cnn-mass-priors?scriptVersionId=376096079
