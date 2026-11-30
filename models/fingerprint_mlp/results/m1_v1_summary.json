@@ -1,0 +1,481 @@
+{
+  "date": "2026-11-29 01:48",
+  "runtime_min": 179.0,
+  "gpus": [
+    "Tesla T4",
+    "Tesla T4"
+  ],
+  "quick": false,
+  "seeds": [
+    0
+  ],
+  "best": "reranked+syn",
+  "submit": "reranked+syn",
+  "best_fp": "fused",
+  "coverage": {
+    "pool_size": 1097770,
+    "extra_candidates": 821960,
+    "val_candidates_median": 96.0,
+    "test_candidates_median": 133.0,
+    "test_molecules_with_no_candidate": 0,
+    "external_structures_added": 821960,
+    "np_examples_in_external": 1.0,
+    "val_answers_in_external": 0.409,
+    "np_examples_in_coconut": 0.036,
+    "val_answers_in_coconut": 0.102,
+    "np_examples_in_pubchemlite": 0.964,
+    "val_answers_in_pubchemlite": 0.307,
+    "pool_share_curated": 0.782
+  },
+  "gate": {
+    "alt": "B2",
+    "tau": 0.978227130548718,
+    "in_sample": 0.8388,
+    "cross_fitted": 0.8386,
+    "share_gated_val": 0.0938,
+    "share_gated_test": 0.995
+  },
+  "chosen": {
+    "pubchem": true,
+    "beta": 0.0,
+    "w": 0.1,
+    "mrr_curated": 0.6571,
+    "mrr_other": 0.7753,
+    "est_LB": 0.2592
+  },
+  "rerank": {
+    "K": 100,
+    "seeds": [
+      0,
+      1,
+      2
+    ],
+    "documentation": false,
+    "first_stage": "fused",
+    "contrastive_features": true,
+    "member1_features": true,
+    "features": "+ member 1 MLPs",
+    "answer_in_lineup": 0.9935,
+    "bonus": 1.0,
+    "ablation": [
+      {
+        "features": "no reranker (stage 1)",
+        "balanced_MRR": 0.8346,
+        "np_proxy_MRR": 0.6862
+      },
+      {
+        "features": "first stage only",
+        "balanced_MRR": 0.8268,
+        "np_proxy_MRR": 0.6649
+      },
+      {
+        "features": "+ fingerprint likelihood",
+        "balanced_MRR": 0.8287,
+        "np_proxy_MRR": 0.6683
+      },
+      {
+        "features": "+ exact masses & losses",
+        "balanced_MRR": 0.838,
+        "np_proxy_MRR": 0.6954
+      },
+      {
+        "features": "+ bond cleavage",
+        "balanced_MRR": 0.8498,
+        "np_proxy_MRR": 0.7039
+      },
+      {
+        "features": "+ library (all)",
+        "balanced_MRR": 0.8726,
+        "np_proxy_MRR": 0.7126
+      },
+      {
+        "features": "+ contrastive transformer",
+        "balanced_MRR": 0.8754,
+        "np_proxy_MRR": 0.7345
+      },
+      {
+        "features": "+ member 1 MLPs",
+        "balanced_MRR": 0.8779,
+        "np_proxy_MRR": 0.7248
+      }
+    ],
+    "loss": [
+      {
+        "category": "answer not in line-up",
+        "molecules": 19,
+        "mrr_lost": 19.0,
+        "share_of_loss": 0.052
+      },
+      {
+        "category": "beaten by a different formula",
+        "molecules": 28,
+        "mrr_lost": 22.331917205601417,
+        "share_of_loss": 0.061
+      },
+      {
+        "category": "beaten by same-formula isomer",
+        "molecules": 477,
+        "mrr_lost": 321.92573470647,
+        "share_of_loss": 0.886
+      },
+      {
+        "category": "rank 1",
+        "molecules": 2388,
+        "mrr_lost": 0.0,
+        "share_of_loss": 0.0
+      }
+    ]
+  },
+  "channel": {
+    "error": "RuntimeError('documentation prior not available (RuntimeError(\"off in v9 (POOL_USE_DOCS=0): v8 with it scored 0.276 vs v7\\'s 0.281\"))')"
+  },
+  "contrastive": {
+    "attention_top_weight": 0.31,
+    "uniform_top_weight": 0.242,
+    "params_M": 7.48,
+    "seeds": [
+      0,
+      1
+    ],
+    "seed_errors": {},
+    "e180_keep": 0.5,
+    "per_seed_val_MRR": {
+      "seed 0": 0.7712,
+      "seed 1": 0.7754
+    },
+    "fuse_weights": {
+      "0.5": 0.7843,
+      "1.0": 0.8106,
+      "1.5": 0.82,
+      "2.0": 0.8236
+    },
+    "fuse_weight": 2.0,
+    "epochs_run": {
+      "0": 18,
+      "1": 18
+    },
+    "minutes": {
+      "0": 40.6,
+      "1": 43.3
+    },
+    "first_stage_val_MRR": {
+      "mean_tuned": 0.7276,
+      "clip": 0.7964,
+      "clip_mean": 0.7912,
+      "fused": 0.8236
+    },
+    "features_from": "attention"
+  },
+  "synthetic_penalty": {
+    "on": true,
+    "tier_A": 182897,
+    "tier_B": 80794,
+    "applied_to": "reranked",
+    "test_top1_changed": 327,
+    "test_top1_tier_A": 329,
+    "test_top1_tier_B": 7,
+    "test_top25_share_A": 0.4012,
+    "test_top25_share_B": 0.0523,
+    "val_what_if": {
+      "balanced": [
+        0.8754,
+        0.5436
+      ],
+      "class 1": [
+        0.8813,
+        0.7875
+      ],
+      "class 2": [
+        0.8695,
+        0.2997
+      ],
+      "np proxy": [
+        0.7343,
+        0.7424
+      ]
+    }
+  },
+  "member1": {
+    "collision_energy_known": {
+      "train": 0.901,
+      "val": 0.88,
+      "test": 1.0
+    },
+    "timsTOF_share": {
+      "train": 0.621,
+      "val": 0.38,
+      "test": 1.0
+    },
+    "a2_best_val_MRR": 0.7469,
+    "a2_epochs": 16,
+    "a1_best_val_MRR": 0.6994,
+    "a1_epochs": 12,
+    "params_M": {
+      "a1": 44.0,
+      "a2": 30.22
+    },
+    "errors": {},
+    "first_stage_val_MRR": {
+      "fused": 0.8236,
+      "m1_fp": 0.6705,
+      "m2_clip": 0.7522
+    },
+    "fuse_base": "fused",
+    "fuse_weights": [
+      0.0,
+      0.5
+    ],
+    "fuse_grid": {
+      "0.0,0.0": 0.8236,
+      "0.0,0.5": 0.8346,
+      "0.0,1.0": 0.832,
+      "0.0,1.5": 0.8267,
+      "0.5,0.0": 0.8194,
+      "0.5,0.5": 0.8278,
+      "0.5,1.0": 0.8288,
+      "0.5,1.5": 0.827,
+      "1.0,0.0": 0.8024,
+      "1.0,0.5": 0.8158,
+      "1.0,1.0": 0.8204,
+      "1.0,1.5": 0.8232,
+      "1.5,0.0": 0.7836,
+      "1.5,0.5": 0.8046,
+      "1.5,1.0": 0.8113,
+      "1.5,1.5": 0.8116
+    },
+    "fused_val_MRR": 0.8346
+  },
+  "isomer_heavy_share": 0.8015,
+  "tuning_top": [
+    {
+      "pubchem": true,
+      "beta": 0.0,
+      "w": 0.1,
+      "mrr_curated": 0.6571,
+      "mrr_other": 0.7753,
+      "est_LB": 0.2592
+    },
+    {
+      "pubchem": true,
+      "beta": 0.0,
+      "w": 0.2,
+      "mrr_curated": 0.656,
+      "mrr_other": 0.7744,
+      "est_LB": 0.2588
+    },
+    {
+      "pubchem": true,
+      "beta": 0.0,
+      "w": 0.4,
+      "mrr_curated": 0.6532,
+      "mrr_other": 0.7712,
+      "est_LB": 0.2577
+    },
+    {
+      "pubchem": true,
+      "beta": 0.0,
+      "w": 0.0,
+      "mrr_curated": 0.651,
+      "mrr_other": 0.7703,
+      "est_LB": 0.2569
+    },
+    {
+      "pubchem": true,
+      "beta": 0.05,
+      "w": 0.2,
+      "mrr_curated": 0.6682,
+      "mrr_other": 0.6772,
+      "est_LB": 0.2546
+    },
+    {
+      "pubchem": true,
+      "beta": 0.05,
+      "w": 0.1,
+      "mrr_curated": 0.6676,
+      "mrr_other": 0.6726,
+      "est_LB": 0.2541
+    },
+    {
+      "pubchem": true,
+      "beta": 0.0,
+      "w": 0.8,
+      "mrr_curated": 0.6445,
+      "mrr_other": 0.7527,
+      "est_LB": 0.2536
+    },
+    {
+      "pubchem": true,
+      "beta": 0.05,
+      "w": 0.4,
+      "mrr_curated": 0.6648,
+      "mrr_other": 0.676,
+      "est_LB": 0.2535
+    },
+    {
+      "pubchem": false,
+      "beta": 0.0,
+      "w": 0.1,
+      "mrr_curated": 0.6571,
+      "mrr_other": 0.7753,
+      "est_LB": 0.2514
+    },
+    {
+      "pubchem": true,
+      "beta": 0.05,
+      "w": 0.0,
+      "mrr_curated": 0.6617,
+      "mrr_other": 0.6603,
+      "est_LB": 0.2513
+    }
+  ],
+  "validation": {
+    "reranked": {
+      "balanced": 0.8754,
+      "honest": 0.8754,
+      "class 1": 0.8813,
+      "class 2": 0.8695,
+      "np proxy": 0.7343,
+      "isomer-heavy": 0.8639
+    },
+    "gated B2": {
+      "balanced": 0.8388,
+      "honest": 0.8386,
+      "class 1": 0.8732,
+      "class 2": 0.8044,
+      "np proxy": 0.6862,
+      "isomer-heavy": 0.823
+    },
+    "fused": {
+      "balanced": 0.8346,
+      "honest": 0.8346,
+      "class 1": 0.8577,
+      "class 2": 0.8114,
+      "np proxy": 0.6862,
+      "isomer-heavy": 0.8182
+    },
+    "clip": {
+      "balanced": 0.7964,
+      "honest": 0.7964,
+      "class 1": 0.8241,
+      "class 2": 0.7687,
+      "np proxy": 0.6337,
+      "isomer-heavy": 0.7747
+    },
+    "clip_mean": {
+      "balanced": 0.7912,
+      "honest": 0.7912,
+      "class 1": 0.8179,
+      "class 2": 0.7645,
+      "np proxy": 0.6141,
+      "isomer-heavy": 0.7691
+    },
+    "m2_clip": {
+      "balanced": 0.7522,
+      "honest": 0.7522,
+      "class 1": 0.7784,
+      "class 2": 0.7259,
+      "np proxy": 0.4077,
+      "isomer-heavy": 0.7239
+    },
+    "mean_tuned": {
+      "balanced": 0.7276,
+      "honest": 0.7276,
+      "class 1": 0.7486,
+      "class 2": 0.7066,
+      "np proxy": 0.6608,
+      "isomer-heavy": 0.7083
+    },
+    "attention_head": {
+      "balanced": 0.7188,
+      "honest": 0.7188,
+      "class 1": 0.7353,
+      "class 2": 0.7022,
+      "np proxy": 0.6408,
+      "isomer-heavy": 0.6998
+    },
+    "mean": {
+      "balanced": 0.6997,
+      "honest": 0.6997,
+      "class 1": 0.7056,
+      "class 2": 0.6938,
+      "np proxy": 0.6497,
+      "isomer-heavy": 0.682
+    },
+    "m1_fp": {
+      "balanced": 0.6705,
+      "honest": 0.6705,
+      "class 1": 0.6695,
+      "class 2": 0.6715,
+      "np proxy": 0.6299,
+      "isomer-heavy": 0.6462
+    },
+    "reranked+syn": {
+      "balanced": 0.5436,
+      "honest": 0.5436,
+      "class 1": 0.7875,
+      "class 2": 0.2997,
+      "np proxy": 0.7424,
+      "isomer-heavy": 0.4988
+    },
+    "fusion(B2 x1.0)": {
+      "balanced": 0.5339,
+      "honest": 0.5339,
+      "class 1": 0.8858,
+      "class 2": 0.1819,
+      "np proxy": 0.5748,
+      "isomer-heavy": 0.471
+    },
+    "fusion(B2 x2.0)": {
+      "balanced": 0.4866,
+      "honest": 0.4866,
+      "class 1": 0.8837,
+      "class 2": 0.0894,
+      "np proxy": 0.5405,
+      "isomer-heavy": 0.4226
+    },
+    "B2": {
+      "balanced": 0.4652,
+      "honest": 0.4652,
+      "class 1": 0.8702,
+      "class 2": 0.0603,
+      "np proxy": 0.5159,
+      "isomer-heavy": 0.4063
+    },
+    "B1": {
+      "balanced": 0.2653,
+      "honest": 0.2653,
+      "class 1": 0.4436,
+      "class 2": 0.0871,
+      "np proxy": 0.3559,
+      "isomer-heavy": 0.1781
+    }
+  },
+  "config": {
+    "enc": {
+      "n_bins": 1200,
+      "width": 2048,
+      "depth": 4,
+      "dropout": 0.2
+    },
+    "enc_epochs": 30,
+    "pool_epochs": 15,
+    "clip": {
+      "d": 256,
+      "layers": 4,
+      "heads": 8,
+      "emb": 256
+    },
+    "clip_epochs": 18,
+    "clip_peaks": 64,
+    "clip_neg": 31,
+    "clip_seeds": [
+      0,
+      1
+    ],
+    "clip_e180_keep": 0.5,
+    "per_structure": 16,
+    "ppm": 10.0,
+    "fp_bits": 2048,
+    "b2": true
+  }
+}
