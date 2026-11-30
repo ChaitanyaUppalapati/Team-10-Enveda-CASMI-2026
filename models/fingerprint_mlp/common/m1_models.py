@@ -281,13 +281,22 @@ def isomer_bounds(pool_mass, idx, tol=1e-6):
     return np.searchsorted(pool_mass, m - tol), np.searchsorted(pool_mass, m + tol, side="right")
 
 
-def window_negatives(rng, pos, lo, hi, iso_lo, iso_hi, n_neg, n_iso=24, banned=None):
+def window_negatives(rng, pos, lo, hi, iso_lo, iso_hi, n_neg, n_iso=24, banned=None, stratum=None):
     """(B, n_neg) negatives from each positive's own +-ppm window and a validity mask.
 
     Same-formula isomers come first (up to n_iso), the rest are uniform over the window; a window with at most
     n_neg + 1 structures is taken whole. Duplicates, the positive and banned rows (held-out validation structures)
     are masked out, never replaced by random structures from other masses.
+
+    stratum (Arch 4): per-pool-row stratum ids. Then 2 x n_neg are drawn, every negative from another stratum than
+    the positive's is masked, and the first n_neg valid ones are kept.
     """
+    if stratum is not None:
+        idx, valid = window_negatives(rng, pos, lo, hi, iso_lo, iso_hi, 2 * n_neg, n_iso, banned)
+        valid = valid & (stratum[idx] == stratum[np.asarray(pos, dtype=np.int64)][:, None])
+        order = np.argsort(~valid, axis=1, kind="stable")[:, :n_neg]
+        idx, valid = np.take_along_axis(idx, order, 1), np.take_along_axis(valid, order, 1)
+        return np.where(valid, idx, np.asarray(pos, dtype=np.int64)[:, None]), valid
     pos, lo, hi, iso_lo, iso_hi = (np.asarray(a, dtype=np.int64) for a in (pos, lo, hi, iso_lo, iso_hi))
     b = len(pos)
     j = np.arange(n_neg)[None, :]
@@ -310,6 +319,137 @@ def window_negatives(rng, pos, lo, hi, iso_lo, iso_hi, n_neg, n_iso=24, banned=N
     order = np.argsort(~valid, axis=1, kind="stable")[:, :n_neg]
     idx, valid = np.take_along_axis(idx, order, 1), np.take_along_axis(valid, order, 1)
     return np.where(valid, idx, pos[:, None]), valid
+
+
+def stratum_batches(rng, order, anchor_stratum, batch):
+    """Arch 4: split an epoch's anchor order into single-stratum batches (in-batch negatives never cross strata).
+    Each stratum's anchors keep their shuffled order; the batches of all strata are interleaved at random."""
+    order = np.asarray(order, dtype=np.int64)
+    out = []
+    for s in np.unique(anchor_stratum[order]):
+        part = order[anchor_stratum[order] == s]
+        out += [part[i:i + batch] for i in range(0, len(part) - batch + 1, batch)]
+    return [out[i] for i in rng.permutation(len(out))]
+
+
+def restyle_peaks(mz, intensity, precursor, cond, sel, lam=6.0, gamma=1.0, ppm=8.0, ce_values=None):
+    """Arch 4 (debater B): make clean library spectra look like timsTOF PASEF spectra of plant extracts.
+
+    For the rows in ``sel``: about Poisson(lam) chimeric peaks borrowed from another spectrum of the batch at
+    U(0.02, 0.15) x the row's base-peak intensity, intensities raised to ``gamma`` (relative to the base peak),
+    +-ppm m/z jitter and a collision energy drawn from ``ce_values`` (test CE / 100). The most intense P peaks are
+    kept, so the arrays keep their shape. Padding (intensity 0) stays padding.
+    """
+    n, p = mz.shape
+    if n == 0 or not bool(sel.any()):
+        return mz, intensity, cond
+    sel = sel.to(mz.device)
+    dev = mz.device
+    top = intensity.amax(1, keepdim=True).clamp(min=1e-12)
+    rel = (intensity / top).clamp(min=0)
+    styled = torch.where(intensity > 0, rel.pow(gamma) * top, torch.zeros_like(intensity))
+    intensity = torch.where(sel[:, None], styled, intensity)
+    jit = 1 + (torch.rand(n, p, device=dev) * 2 - 1) * ppm * 1e-6
+    mz = torch.where(sel[:, None] & (intensity > 0), mz * jit, mz)
+    donor = torch.randperm(n, device=dev)
+    d_mz, d_in = mz[donor], intensity[donor]
+    d_valid = d_in > 0
+    n_d = d_valid.sum(1, keepdim=True).clamp(min=1).float()
+    k = torch.poisson(torch.full((n, 1), float(lam), device=dev))
+    take = d_valid & (torch.rand(n, p, device=dev) < (k / n_d)) & sel[:, None]
+    scale = (0.02 + 0.13 * torch.rand(n, p, device=dev)) * top
+    e_in = torch.where(take, scale, torch.zeros_like(intensity))
+    e_mz = torch.where(take, d_mz, torch.zeros_like(mz))
+    all_mz, all_in = torch.cat([mz, e_mz], 1), torch.cat([intensity, e_in], 1)
+    keep = torch.topk(all_in, p, dim=1).indices
+    mz, intensity = torch.gather(all_mz, 1, keep), torch.gather(all_in, 1, keep)
+    mz = torch.where(intensity > 0, mz, torch.zeros_like(mz))
+    if ce_values is not None and len(ce_values):
+        cond = cond.clone()
+        ce = torch.as_tensor(ce_values, device=dev, dtype=cond.dtype)
+        draw = ce[torch.randint(len(ce), (n,), device=dev)]
+        cond[:, 0] = torch.where(sel, draw, cond[:, 0])
+        cond[:, 1] = torch.where(sel, torch.zeros_like(cond[:, 1]), cond[:, 1])
+    return mz, intensity, cond
+
+
+STAT_NAMES = ("peak_count", "tic_below_150", "frac_above_precursor", "precursor_peak", "intensity_entropy",
+              "base_peak_rel")
+
+
+def input_stats(mz, intensity, precursor):
+    """(N, 6) statistics of the exact model inputs (padded peak arrays), in STAT_NAMES order."""
+    mz, inten = np.asarray(mz, dtype=np.float64), np.asarray(intensity, dtype=np.float64)
+    prec = np.asarray(precursor, dtype=np.float64)[:, None]
+    valid = inten > 0
+    tot = np.maximum(inten.sum(1), 1e-12)
+    cnt = valid.sum(1)
+    top = np.maximum(inten.max(1), 1e-12)
+    p = inten / tot[:, None]
+    ent = -(np.where(p > 0, p * np.log(np.where(p > 0, p, 1.0)), 0.0)).sum(1)
+    near = valid & (np.abs(mz - prec) < 0.01)
+    base = mz[np.arange(len(mz)), inten.argmax(1)]
+    return np.stack([cnt, (inten * (mz < 150)).sum(1) / tot,
+                     (valid & (mz > prec + 0.5)).sum(1) / np.maximum(cnt, 1),
+                     np.where(near, inten, 0).max(1) / top, ent, base / np.maximum(prec[:, 0], 1e-6)], axis=1)
+
+
+def stats_distance(a, b):
+    """Mean |standardised difference of means| between two (N, 6) stat tables, standardised by b's spread."""
+    return float(np.mean(np.abs(a.mean(0) - b.mean(0)) / (b.std(0) + 1e-9)))
+
+
+def masked_zfuse(windows, weights, keep):
+    """zfuse with each window's z-statistics taken over the kept rows only (Arch 4: tier A excluded)."""
+    first = windows[0]
+    out = {}
+    for m in first:
+        idx = np.asarray(first[m][0], dtype=np.int64)
+        k = keep[idx] if len(idx) else np.zeros(0, dtype=bool)
+        tot = np.zeros(len(idx))
+        for d, w in zip(windows, weights, strict=True):
+            if not w:
+                continue
+            x = np.asarray(d[m][1], dtype=float)
+            ref = x[k] if k.any() else x
+            tot = tot + w * ((x - ref.mean()) / (ref.std() + 1e-6) if len(ref) else x)
+        out[m] = (first[m][0], tot)
+    return out
+
+
+def natural_features(prefix, score, natural):
+    """Arch 4 reranker features: rank among the line-up's natural candidates and gap to the best of them; NaN for
+    synthetic (tier B) candidates."""
+    s, nat = np.asarray(score, dtype=float), np.asarray(natural, dtype=bool)
+    rank = np.full(len(s), np.nan)
+    gap = np.full(len(s), np.nan)
+    if nat.any():
+        sn = s[nat]
+        r = np.empty(len(sn))
+        r[np.argsort(-sn, kind="stable")] = np.arange(1, len(sn) + 1)
+        rank[nat], gap[nat] = r, sn - sn.max()
+    return pd.DataFrame({f"{prefix}_nrank": rank, f"{prefix}_ngap": gap})
+
+
+def natural_feature_names(prefix):
+    return [f"{prefix}_nrank", f"{prefix}_ngap"]
+
+
+def spearman_by_window(windows, probe, keep, min_n=5):
+    """Mean over molecules of the Spearman correlation between a model's window scores and a per-pool-row probe,
+    over the kept rows of each window (Arch 4 gate G2: how A-like the model's preferences are)."""
+    vals = []
+    for idx, s in windows.values():
+        idx = np.asarray(idx, dtype=np.int64)
+        if not len(idx):
+            continue
+        k = keep[idx]
+        if k.sum() < min_n:
+            continue
+        a, b = pd.Series(np.asarray(s, dtype=float)[k]).rank(), pd.Series(probe[idx][k]).rank()
+        if a.std() > 0 and b.std() > 0:
+            vals.append(float(np.corrcoef(a, b)[0, 1]))
+    return float(np.mean(vals)) if vals else float("nan")
 
 
 class ProvenanceBias(nn.Module):
@@ -365,7 +505,7 @@ def pad(sets, h):
 def train_retriever(model, spec, groups, train_keys, key_index, pool_fp, pool_mass, device, *, epochs=12, batch=256,
                     n_neg=31, lr=5e-4, max_set=8, ppm=10.0, aux_weight=0.3, max_minutes=45.0, seed=0, keep_prob=None,
                     score_fn=None, log=print, n_iso=0, banned=None, augment=None, ce_drop=0.0, bias=None,
-                    q_tims=None, prov=None):
+                    q_tims=None, prov=None, stratum=None, restyle=None):
     """InfoNCE training with same-mass hard negatives; keeps the epoch with the best ``score_fn(model)``.
 
     spec: per-row training arrays mz, intensity (N, P), precursor (N,), adduct (N,), cond (N, 4).
@@ -376,6 +516,10 @@ def train_retriever(model, spec, groups, train_keys, key_index, pool_fp, pool_ma
     (isomers first, masked, ``banned`` rows never drawn); augment = kwargs of ``augment_peaks``; ce_drop = chance
     that a spectrum's collision energy is shown as missing (cond columns 0/1); bias = a ``ProvenanceBias`` with
     q_tims (per spectrum row, 0/1) and prov (per pool row, int) -- trained with the model, unused at inference.
+
+    Arch 4 options: stratum = per-pool-row stratum ids (single-stratum batches, window negatives from the anchor's
+    own stratum); restyle = {"rows": bool per spectrum row eligible, "p": chance per eligible row, "lam", "gamma",
+    "ppm", "ce": test CE / 100 values} for ``restyle_peaks``.
     """
     torch.manual_seed(seed)
     rng = np.random.default_rng(seed)
@@ -403,26 +547,37 @@ def train_retriever(model, spec, groups, train_keys, key_index, pool_fp, pool_ma
     def progress():
         return max(step / steps_total, (time.time() - start) / 60 / max_minutes)
 
+    anchor_stratum = stratum[pos_all] if stratum is not None else None
+    if restyle is not None:
+        rs_rows = torch.as_tensor(np.asarray(restyle["rows"], dtype=bool))
     for ep in range(epochs):
         model.train()
         order = rng.permutation(np.flatnonzero(rng.random(len(keys)) < keep_prob))
         tot = {"nce": 0.0, "bce": 0.0, "n": 0}
-        for s in range(0, len(order) - batch + 1, batch):
+        if anchor_stratum is not None:
+            batches = stratum_batches(rng, order, anchor_stratum, batch)
+        else:
+            batches = [order[s:s + batch] for s in range(0, len(order) - batch + 1, batch)]
+        for sel in batches:
             p = progress()
             f = p / 0.05 if p < 0.05 else 0.5 * (1 + math.cos(math.pi * min((p - 0.05) / 0.95, 1.0)))
             for g in opt.param_groups:
                 g["lr"] = lr * max(f, 0.0)
-            sel = order[s:s + batch]
             sets = sample_sets(groups, [keys[j] for j in sel], rng, max_set)
             rows = np.concatenate(sets)
             local = np.split(np.arange(len(rows)), np.cumsum([len(x) for x in sets])[:-1])
             if n_iso:
                 neg, valid = window_negatives(rng, pos_all[sel], lo_all[sel], hi_all[sel], ilo_all[sel],
-                                              ihi_all[sel], n_neg, n_iso, banned)
+                                              ihi_all[sel], n_neg, n_iso, banned, stratum)
             else:
                 neg, valid = sample_negatives(rng, pos_all[sel], lo_all[sel], hi_all[sel], n_neg, len(pool_mass)), None
             r = torch.as_tensor(rows)
             mz_b, in_b, cond_b = t["mz"][r].to(device), t["intensity"][r].to(device), t["cond"][r].to(device)
+            if restyle is not None:
+                pick = rs_rows[r].to(device) & (torch.rand(len(r), device=device) < restyle.get("p", 0.5))
+                mz_b, in_b, cond_b = restyle_peaks(mz_b, in_b, t["precursor"][r].to(device), cond_b, pick,
+                                                   restyle["lam"], restyle["gamma"], restyle.get("ppm", 8.0),
+                                                   restyle.get("ce"))
             if augment is not None:
                 mz_b, in_b = augment_peaks(mz_b, in_b, **augment)
             if ce_drop:

@@ -24,3 +24,9 @@ Implementation:
 - Model code: [`../common/m1_models.py`](../common/m1_models.py).
 - Notebook cells: [`../notebooks/m3_cells.py`](../notebooks/m3_cells.py).
 - Notebook: `../notebooks/m1_kaggle_v3.ipynb`, built with `build_m1_notebook.py --variant m3`.
+
+## Second debate: Architecture 4 (after v3 scored 0.316)
+
+Same three experts. Files in [`v4/`](v4/): [brief](v4/brief.md), round 1 (`r1_A/B/C.md`), round 2 (`r2_A/B/C.md`) and
+the [consensus](v4/consensus.md) with the round-3 votes. All three voted ACCEPT WITH AMENDMENT; all six amendments
+were adopted.
