@@ -41,7 +41,7 @@ os.environ.update({"POOL_N_VAL": "300", "POOL_PER_STRUCTURE": "2", "POOL_ENC_EPO
                    "M4_EPOCHS": "1", "M4_MAX_MIN": "3", "M4_SEEDS": "0"})
 """
 
-TRAIN_CELL = r'''# ---- Member 1: train Architecture 4, two arms in parallel (blocked | blocked + timsTOF restyling) ----
+TRAIN_CELL = r'''# ---- Member 1: train Architecture 4, two arms in parallel (blocked | blocked + restyling) ----
 import traceback
 import zlib
 
@@ -240,7 +240,7 @@ try:
     def pf_plain(sims, masses, k=25):
         """Plain first-stage lists with tier A removed (checkpoint scoring and standalone first stages)."""
         lst = rank_from_similarity(cp, pool, sims, masses, k=k + 200, prior=-1e3 * SYN_A.astype(np.float32))
-        return {m: [i for i in l if i >= len(SYN_A) or not SYN_A[i]][:k] for m, l in lst.items()}
+        return {m: [i for i in row if i >= len(SYN_A) or not SYN_A[i]][:k] for m, row in lst.items()}
 
     def make_score(device):
         def score(model):  # checkpoint criterion: composite4 of the model's own penalty-first ranking
@@ -318,7 +318,7 @@ except Exception as exc:  # Member 1's models must not cost the run
     print("MEMBER 1 MODELS SKIPPED:", M1_INFO["error"])
 '''
 
-SCORE_CELL = r'''# ---- Member 1: Arch 4 arms and the v3 control, penalty-first first stages, fusion weight, leak probe ----
+SCORE_CELL = r'''# ---- Member 1: Arch 4 arms, v3 control, penalty-first first stages, fusion, leak probe ----
 import glob
 
 NOT_A = ~SYN_A
@@ -334,7 +334,7 @@ def pf_ranking(name, split, k=25):
         prior = prior - 1e3 * HAS_FI
     extra_fn = (lambda m, i: W_EXPL * (expl[m] - 1.0)) if W_EXPL else None
     lst = rank_from_similarity(cp, pool, SIMS[(name, split)], masses, k=k + 200, prior=prior, extra=extra_fn)
-    return {m: [i for i in l if i >= len(SYN_A) or not SYN_A[i]][:k] for m, l in lst.items()}
+    return {m: [i for i in row if i >= len(SYN_A) or not SYN_A[i]][:k] for m, row in lst.items()}
 
 
 def tier_a_top1(name):
@@ -471,7 +471,7 @@ except Exception as exc:
     print("MEMBER 1 SCORING SKIPPED:", M1_INFO["score_error"])
 '''
 
-PF_CELL = r'''# ---- Member 1: penalty-first rerankers (team-only and with Arch 4), gates G0-G4, the three submission files ----
+PF_CELL = r'''# ---- Member 1: penalty-first rerankers (team / Arch 4), gates G0-G4, three submission files ----
 import shutil
 
 
@@ -479,7 +479,7 @@ def pf_lineups(first, split, k):
     """Penalty-first line-ups: the top k of the first stage after removing tier A (validation: non-A answers)."""
     lists = pf_ranking(first, split, k=k)
     if split == "val":
-        lists = {m: l for m, l in lists.items() if m in NONA}
+        lists = {m: row for m, row in lists.items() if m in NONA}
     return lists
 
 
@@ -571,9 +571,9 @@ def finish_test(lists_nonA, first):
     """Penalty-first test lists: reranked non-A candidates, tier A appended from the first stage, tier B demoted."""
     full = ranking(first, "test", BETA, W_EXPL, USE_PC, k=TEST_K)  # same first stage, tier A in place
     out = {}
-    for m, l in lists_nonA.items():
-        tail = [i for i in full[m] if i < len(SYN_A) and SYN_A[i] and i not in l]
-        out[m] = list(l) + tail
+    for m, row in lists_nonA.items():
+        tail = [i for i in full[m] if i < len(SYN_A) and SYN_A[i] and i not in row]
+        out[m] = list(row) + tail
     for m in test_mols:
         if m not in out:
             out[m] = full[m]
