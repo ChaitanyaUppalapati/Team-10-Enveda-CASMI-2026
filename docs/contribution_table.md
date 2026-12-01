@@ -36,7 +36,7 @@ where logged).
 | 4 | Dual-branch v4 / v5 | 0.687 / 0.747 | 0.217 / 0.211 |
 | 4 | Contrastive ensemble + PubChem union ranking K5 / K10 (prior strength) / K14 | | 0.248 / 0.273 / 0.256 |
 | 6 | Solo pipeline v1 | | 0.243 |
-| 7 | Attention pooling v2 | | 0.247 |
+| 7 | v2: COCONUT + PubChemLite pool + gated B2 | | 0.247 |
 | 7 | Line-up reranker v7 | | 0.281 |
 | 7 | Contrastive transformer v9 / v10 | 0.874 (v10 reranked) | 0.326 / **0.343** |
 | 8 | Late fusion v2 | | 0.200 |
