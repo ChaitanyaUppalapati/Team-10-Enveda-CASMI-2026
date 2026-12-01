@@ -28,4 +28,5 @@ All shared-validation rows use 2,912 molecules. Full B3 scored 0.6402 on the 100
 | 1 | 1,413 | 0.3551 | 0.0788 |
 | 2 | 1,499 | 0.7933 | 0.6364 |
 
-Kaggle submission and leaderboard score are pending. The validation workflow runs in the notebook. The standalone training and prediction entry points are placeholders.
+
+- **Member 5 B3 — COCONUT + fingerprint reranker (Kaggle Version 2):** Public leaderboard MRR@25 **0.100**. Validation MRR@25 **0.366**.
