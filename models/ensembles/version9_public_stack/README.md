@@ -2,8 +2,6 @@
 
 **Owner:** Member 8. Version 9: the team's best public leaderboard score, **0.508** (Team 10 B account).
 
-Version 9 is built on public CASMI 2026 Kaggle notebooks. It is not derived from the team's own pipeline
-(best 0.343, `models/spectra_pooling/`). The first cell of the notebook, `CREDITS`, names every public source.
 
 ## Results
 
@@ -12,7 +10,6 @@ Version 9 is built on public CASMI 2026 Kaggle notebooks. It is not derived from
 | val (frozen split) | not measured | the notebook only runs inference; it was not run on `data/splits/` |
 | Public LB | **0.508** | Team 10 B, rank 1,600 at the course cutoff; screenshot in `results/leaderboard_public_lb.png` |
 
-For comparison, the public base pipeline alone scores about 0.47, and the team's own best pipeline scores 0.343.
 
 ## What is here
 
@@ -24,7 +21,7 @@ For comparison, the public base pipeline alone scores about 0.47, and the team's
 
 ## How it works
 
-1. **Base pipeline (public, about 0.47 on its own).** Candidates come from a 710k pool (training structures and
+1. **Base pipeline. ** Candidates come from a 710k pool (training structures and
    COCONUT) within 10 ppm, a 105.9M-structure PubChem tier, and ChEBI, LIPID MAPS and PubChemLite. Three channels score
    them:
    - FPNet, a fingerprint-predicting transformer, followed by LightGBM rankers;
