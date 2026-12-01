@@ -1,0 +1,12 @@
+date: '2026-11-29'
+member: 4
+model_id: spectrum_formula.arch2_pipeline
+version: K12
+change: 'Submission 59132300 (kernel m4-arch2-fpost v1): label-free formula-posterior term on top of K10'
+val_mrr: null
+lb_score: 0.254
+submitted: true
+notes: 'Setting: kernel m4-arch2-fpost v1; WF=0.5. Offline: np-ex 0.8817 -> 0.8857; other libs 0.5274 -> 0.5647
+  (lab, tables_all212). Verdict: HURT: -0.019 vs K10 (0.273). Offline gain on the pooled libraries (+0.037) did
+  not transfer; np-examples (the test-like library) showed only +0.004. Rule: judge candidates on np-examples first;
+  improvements confined to other libraries have now failed twice on the board (K11 -0.077, K12 -0.019).'

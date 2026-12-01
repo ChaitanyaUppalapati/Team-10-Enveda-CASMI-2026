@@ -1,0 +1,13 @@
+date: '2026-11-28'
+member: 4
+model_id: spectrum_formula.arch2_pipeline
+version: K7
+change: 'Submission 59029529: ensemble without the PubChem channel (kernel m4-arch2-ens v1 output)'
+val_mrr: 0.8276
+lb_score: 0.234
+submitted: true
+notes: 'Setting: gate on for 357/400 test molecules. Offline: val gated 0.8276 (cross-fitted). Verdict: decomposition:
+  ensemble +0.013, PubChem +0.014. K4 0.221 -> K7 0.234 (+0.013 from 4-model ensemble) -> K6/K5 0.248 (+0.014 from
+  PubChem). K6 applies PubChem to only the 43 ungated molecules and equals K5 (all 400), so the PubChem gain sits
+  on molecules without a usable library match; on the 357 gated molecules PubChem-for-all vs gated lists scores
+  the same. Each step is about one board-noise width (+/-0.014): plausible, not proven.'

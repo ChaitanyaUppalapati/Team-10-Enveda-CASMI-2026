@@ -1,0 +1,13 @@
+date: '2026-11-29'
+member: 4
+model_id: spectrum_formula.arch2_pipeline
+version: K10
+change: 'Submission 59123263 (kernel m4-arch2-p12 v2): prior-strength diagnostic vs K5 (1.0 / 4.0)'
+val_mrr: null
+lb_score: 0.273
+submitted: true
+notes: 'Setting: kernel m4-arch2-p12 v2; offline np-examples 0.881 vs 0.839, other libraries 0.577 vs 0.622. Offline:
+  np-examples 0.881 / other libs 0.577 (lab). Verdict: HELPED: best board score so far (+0.025 over K5/K6). Offline
+  pooled validation said 2.0/12 hurts (0.622 -> 0.577); np-examples (closest to test) said it helps (0.839 -> 0.881).
+  The board sided with np-examples: select on the test-like library, not the pooled average. The grid optimum sat
+  at the edge, so more may be available.'

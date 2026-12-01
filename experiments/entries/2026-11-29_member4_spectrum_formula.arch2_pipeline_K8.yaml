@@ -1,0 +1,14 @@
+date: '2026-11-29'
+member: 4
+model_id: spectrum_formula.arch2_pipeline
+version: K8
+change: 'Submission 59079095 (kernel m4-arch2-rr v2): reranker over the PubChem-union shortlist, no candidate-in-library
+  flag'
+val_mrr: null
+lb_score: 0.234
+submitted: true
+notes: 'Setting: kernel m4-arch2-rr v2; top-1 changed on 3.5% of test molecules; local parity top-1 400/400, top-25
+  389/400. Offline: offline reranker 0.639 vs flat prior 0.594 (R3). Verdict: INVALID FILE (pipeline bug), not a
+  verdict on the reranker. Index/pool mismatch: PubChem-only structures were mapped to wrong SMILES (59% of top-25
+  structures match the intended list). 0.234 is NOT evidence against reranking. Needs a corrected resubmission to
+  judge. Lesson: verify the written file against the intended keys before submitting.'
