@@ -1,0 +1,23 @@
+{
+  "version": "1.0.0",
+  "status": "applied: nothing fired (rank-1 formulas already consistent)",
+  "lo": 0.01,
+  "hi": 0.9,
+  "sigma": 2.0,
+  "n_train": 40000,
+  "train": 65003,
+  "trees": 200,
+  "seconds": 152.2,
+  "elements": [
+    "C",
+    "H",
+    "N",
+    "O",
+    "P",
+    "S"
+  ],
+  "fired": 0,
+  "skipped_no_spectra": 388,
+  "skipped_no_formula": 0,
+  "elapsed_s": 152.8
+}

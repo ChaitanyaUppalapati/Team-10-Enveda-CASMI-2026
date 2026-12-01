@@ -1,0 +1,6 @@
+{
+  "version": "1.0.0",
+  "status": "failed closed: original bytes kept",
+  "exception": "RuntimeError('The following operation failed in the TorchScript interpreter.\\nTraceback of TorchScript, serialized code (most recent call last):\\n  File \"code/__torch__/dreams/models/heads/heads.py\", line 30, in forward\\n    spec: Tensor) -> Tensor:\\n    backbone = self.backbone\\n    embs = (backbone).forward(spec, )\\n            ~~~~~~~~~~~~~~~~~ <--- HERE\\n    precursor_emb = self.precursor_emb\\n    if precursor_emb:\\n  File \"code/__torch__/dreams/models/dreams/dreams.py\", line 62, in forward\\",
+  "elapsed_s": 7.6
+}

@@ -1,0 +1,11 @@
+{
+  "status": "applied",
+  "enabled": true,
+  "with_spectra": 391,
+  "with_neighbours": 114,
+  "with_library_anchors": 389,
+  "raw_library_edges": 16292,
+  "changed_lists": 12,
+  "top1_changed": 0,
+  "elapsed_s": 281.5
+}
