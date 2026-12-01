@@ -1,0 +1,14 @@
+date: '2026-11-30'
+member: 4
+model_id: spectrum_formula.arch2_experiments
+version: T2
+change: Train on one half of the library structures only (positives AND hard negatives from that half; data.train_fold);
+  score library candidates with the model that did not see them
+val_mrr: 0.7186
+lb_score: null
+submitted: false
+notes: 'Setting: Kaggle m4-arch2-f0 (fold 0 of 2, 18 epochs, 442k spectra, 22 min); f1 queued. Offline: f0: balanced
+  0.7186 (class 1 0.691, class 2 0.746, np proxy 0.505) vs c1 0.8046 (0.846, 0.763, 0.659). Verdict: FALSIFIED as
+  a scorer. On UNSEEN structures (class 2) the half-data model is within 0.017 of the full model (0.746 vs 0.763),
+  while class 1 loses 0.155 because memorised structures carry real signal. Cross-fitted scoring would give up the
+  class-1 gain for no class-2 gain and behaves like the library penalty (board 0.256). Not submitted.'

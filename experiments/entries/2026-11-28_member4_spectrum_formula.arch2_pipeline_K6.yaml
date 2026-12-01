@@ -1,0 +1,15 @@
+date: '2026-11-28'
+member: 4
+model_id: spectrum_formula.arch2_pipeline
+version: K6
+change: 'Submission 59027669: same as K5 but library gate ON (gate on 357/400 test molecules, PubChem ranking only
+  for the other 43)'
+val_mrr: null
+lb_score: 0.248
+submitted: true
+notes: 'Setting: kernel m4-arch2-pc v4. Verdict: NO DIFFERENCE vs K5: the gate has no measurable board effect. Same
+  score as K5 (0.248) although the two files differ for 357 molecules (same top-1 for 82.5%). So (a) the library
+  gate neither helps nor hurts on the board, and (b) the +0.027 over K4 (0.221) cannot be attributed to the PubChem
+  channel: with the gate on, PubChem reaches only 43 of 400 molecules. The gain may come from the 4-model ensemble
+  (K4 was a single model). The ensemble without PubChem (submission_gate_only.csv) has not been submitted; it would
+  decompose the gain. Exact equality could also be a coincidence at 3 decimals.'

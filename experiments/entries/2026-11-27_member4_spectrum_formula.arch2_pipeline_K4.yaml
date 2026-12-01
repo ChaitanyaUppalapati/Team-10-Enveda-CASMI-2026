@@ -1,0 +1,15 @@
+date: '2026-11-27'
+member: 4
+model_id: spectrum_formula.arch2_pipeline
+version: K4
+change: 'full pipeline: pcl-trained c1 + PubChemLite pool + documentation prior (pubmed 0.8 top-25) + analog retrieval
+  (k20 beta30 lambda20) + gated library search (m4-arch2-full v1)'
+val_mrr: 0.8202
+lb_score: 0.221
+submitted: true
+notes: 'Offline: 0.8202 gated (model 0.8178) | np proxy natural excl. np-examples 0.7187 (ties c1+retrieval 0.7192).
+  Verdict: board +0.004 only. Public board 0.221 (ref 58989553): +0.004 over the best arch1 (0.217) despite +0.07
+  on validation and +0.055 on natural-like libraries. Three different models now sit at 0.211-0.221 on the board:
+  ranking improvements are not what limits it; candidate coverage is. Board / natural-core ratio fell 0.38 -> 0.34
+  -> 0.32 as natural-core rose 0.566 -> 0.623 -> 0.695. PubChemLite''s coverage benefit, if any, is not visible
+  (0.221 vs 0.217).'
