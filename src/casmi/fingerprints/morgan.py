@@ -2,7 +2,9 @@
 
 Owner: Member 1 (support: Member 4). Schedule task: "Morgan fingerprints for all training
 structures". Output: ``processed_dir/fingerprints/morgan_r{radius}_{n_bits}.npy`` with a
-row-aligned ``index.parquet`` (inchikey14). Requires ``pip install -e .[chem]``.
+row-aligned ``morgan_r{radius}_{n_bits}_index.parquet`` (inchikey14). Each configuration has its
+own index, so builds of different sizes, or from different data, in one directory never mix.
+Requires ``pip install -e .[chem]``.
 
 Build the shared files once::
 
@@ -70,8 +72,9 @@ def compute_targets(
 
 def target_paths(processed_dir: str | Path, radius: int = DEFAULT_RADIUS,
                  n_bits: int = DEFAULT_N_BITS) -> tuple[Path, Path]:
-    base = Path(processed_dir) / "fingerprints"
-    return base / f"morgan_r{radius}_{n_bits}.npy", base / "index.parquet"
+    """(matrix path, index path) of one configuration; each configuration has its own index."""
+    stem = Path(processed_dir) / "fingerprints" / f"morgan_r{radius}_{n_bits}"
+    return stem.with_name(f"{stem.name}.npy"), stem.with_name(f"{stem.name}_index.parquet")
 
 
 def save_targets(matrix: np.ndarray, index: pd.DataFrame, processed_dir: str | Path,
