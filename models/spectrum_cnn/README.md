@@ -2,9 +2,46 @@
 
 **Owner:** Member 2.
 
-This folder contains the two notebook-compatible prototype CNNs and their shared
-implementation in `common/`. No shared contracts or other members' TODO modules
-are changed.
+This folder contains Member 2's 1D CNN and multi-resolution CNN, their shared
+implementation in `common/`, and the notebooks used for the Kaggle submissions.
+
+## Kaggle public results
+
+All four submissions completed successfully. Scores are public leaderboard
+MRR@25.
+
+| Run | Repository notebook | Scored Kaggle version | Public MRR@25 |
+| --- | --- | --- | ---: |
+| 1D CNN with training-derived candidates | [1D CNN](arch1_cnn1d/notebooks/member2_cnn_kaggle.ipynb) | [Version 2](https://www.kaggle.com/code/yuyaoding/notebook72cc69f5a8?scriptVersionId=376078941) | 0.027 |
+| 1D CNN with mass and reference-count priors | [1D CNN with priors](arch1_cnn1d/notebooks/member2_cnn_mass_priors.ipynb) | [Version 3](https://www.kaggle.com/code/yuyaoding/member2-cnn-mass-priors?scriptVersionId=376096079) | 0.089 |
+| 1D CNN with the same priors and COCONUT | [1D CNN with COCONUT](arch1_cnn1d/notebooks/member2_cnn_coconut.ipynb) | [Version 2](https://www.kaggle.com/code/yuyaoding/member2-cnn-coconut?scriptVersionId=376105837) | **0.117** |
+| Multi-resolution CNN with the same priors and COCONUT | [Multi-resolution CNN with COCONUT](arch2_multires_cnn/notebooks/member2_multires_cnn_coconut.ipynb) | [Version 1](https://www.kaggle.com/code/yuyaoding/member-2-multi-resolution-cnn-with-coconut?scriptVersionId=376123134) | 0.113 |
+
+The three 1D CNN runs use the same epoch-5 checkpoint. Adding ranking priors
+raised the score by 0.062, and expanding the candidate pool with COCONUT added
+0.028. With the same candidates and ranking settings, the multi-resolution
+CNN scored 0.004 lower than the 1D CNN. The
+[experiment entries](../../experiments/entries/) keep `val_mrr` unset for the
+team's frozen validation split.
+
+## Reproduce a Kaggle submission
+
+1. Import the repository notebook for the run you want to reproduce. Attach
+   the [Enveda CASMI 2026 competition data](https://www.kaggle.com/competitions/enveda-CASMI26-molecule-id-mass-spectra),
+   which provides `train.parquet` and `test.parquet`.
+2. Attach the Member 2 runtime Dataset containing `member2_cnn_runtime.zip`
+   with the Linux Python 3.13 (`cp313`) wheel for RDKit 2026.03.3. The bundle
+   contains the offline model code and the 1D CNN epoch-5 checkpoint.
+3. For either COCONUT run, attach the November 2026 snapshot as
+   `coconut.parquet`, produced by the [team's COCONUT dataset builder](../../kaggle/datasets/coconut/README.md).
+   For the multi-resolution run, also attach the private Member 2 Dataset
+   containing `member2_multires_checkpoint.zip` with the epoch-6 weights.
+   Ask Member 2 for Dataset access if needed.
+4. Use CPU with Internet disabled and select **Save & Run All**. The notebooks
+   rebuild candidates from the mounted test file with 10 ppm mass/adduct
+   matching and nearest-mass fills. The runs with priors use a 0.25 CNN weight
+   in reciprocal-rank fusion. After the saved version succeeds, submit its
+   `/kaggle/working/submission.csv` from the competition page.
 
 ## Environment and paths
 
@@ -60,12 +97,9 @@ The model calls `casmi.interfaces.write_scores` to output exactly
 `query_id, inchikey14, score`. Schema compatibility alone does not establish
 competition quality or frozen-split comparability.
 
-Member 1's fingerprint/ranking utilities and Member 4's candidate lookup are
-currently TODOs. The notebook-compatible chemistry and similarity adapter is
-therefore local to this owned folder. It can be replaced with the shared
-implementation after its owners supply compatible code. Existing checkpoint
-fingerprints have 1024 bits, whereas the shared fingerprint stub defaults to
-2048; do not silently change checkpoint target dimensions.
+The notebook-compatible chemistry and similarity adapter lives in this folder.
+When using shared fingerprint utilities, keep the checkpoints' 1024-bit target
+dimension and Morgan settings listed above.
 
 ## Prediction modes
 
@@ -93,6 +127,6 @@ python -m pytest models/spectrum_cnn/tests tests/test_interfaces.py
 ruff check models/spectrum_cnn/common models/spectrum_cnn/arch*/train.py models/spectrum_cnn/arch*/predict.py models/spectrum_cnn/tests
 ```
 
-The imported experimental data, checkpoints and smoke outputs must never be
-staged. Full training, frozen validation and Kaggle runtime verification remain
-separate from the small conversion checks.
+The imported experimental data, checkpoints and smoke outputs must stay
+untracked. The commands here check local module behavior. The scored Kaggle
+runs are documented above.
