@@ -1,0 +1,14 @@
+date: '2026-11-29'
+member: 4
+model_id: spectrum_formula.arch2_pipeline
+version: K11
+change: 'Submission 59126311 (kernel m4-arch2-rr v3): clean retest of K8; shortlist weights 1.0/4.0'
+val_mrr: null
+lb_score: 0.171
+submitted: true
+notes: 'Setting: kernel m4-arch2-rr v3; top-1 changed on 3.5% of molecules (placeholder test; not informative about
+  the hidden test). Offline: offline cross-fit 0.639 vs flat 0.594 (R3); lab natural-core +0.041. Verdict: HURT:
+  -0.077 vs the flat-prior twin (0.248). Valid file (100% match to intended keys), so the learned reranker itself
+  fails on the hidden test even though offline cross-fit said +0.04 and leave-np-examples-out warned -0.042. K8
+  (corrupted) scored higher (0.234): promoting PubChem-only candidates probably hurts. Do not trust offline reranker
+  gains; label-free priors are the lever that moved the board.'
