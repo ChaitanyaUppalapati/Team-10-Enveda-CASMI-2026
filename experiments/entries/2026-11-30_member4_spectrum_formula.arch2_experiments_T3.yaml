@@ -1,0 +1,13 @@
+date: '2026-11-30'
+member: 4
+model_id: spectrum_formula.arch2_experiments
+version: T3
+change: B2 library-match (modified cosine vs the candidate's library spectra) as a fusion term, own wrapper around
+  the team's SpectralLibrary/match_score
+val_mrr: null
+lb_score: null
+submitted: false
+notes: 'Setting: 3,276 natural-core molecules, per class, np-examples first. Offline: np-ex c1 +0.004..+0.015 /
+  c2 -0.002..-0.28 (w 2..40); gate +5*[B2>0.8]: np-ex +0.006/-0.003. Verdict: TRADE-OFF, expected < +0.01 on the
+  board. B2 separates class-1 truths (mean 0.73) from library distractors (0.18) but only helps class 1, which has
+  little headroom on np-examples (0.93); it hurts class 2 as the weight grows.'

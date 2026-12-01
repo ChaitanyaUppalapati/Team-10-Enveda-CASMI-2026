@@ -1,0 +1,14 @@
+date: '2026-11-30'
+member: 4
+model_id: spectrum_formula.arch2_experiments
+version: T4
+change: Fit the hidden class-1 share and a score scale from the board scores of 5 submissions (K5, K10, K13, K14,
+  K12) and per-class offline MRR
+val_mrr: null
+lb_score: null
+submitted: false
+notes: 'Setting: least squares through the origin, np-examples / all natural / excl. np-ex proxies. Offline: best-fit
+  class-1 share 0.81 / 0.85 / 0.77; scale 0.29 / 0.35 / 0.38. Verdict: INCONCLUSIVE on the share, clear on the scale.
+  rmse is flat for share >= 0.5 and only mildly worse at 0.2, so the share is not identifiable from 5 points; the
+  hidden score is ~0.3x the offline score for every proxy, so most hidden loss is probably outside our candidate
+  lists (class 3 / novel).'

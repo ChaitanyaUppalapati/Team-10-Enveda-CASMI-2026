@@ -1,0 +1,12 @@
+date: '2026-11-29'
+member: 4
+model_id: spectrum_formula.arch2_pipeline
+version: K9
+change: 'Submission 59116434 (kernel m4-arch2-m6 v1): 4x2048 + 2x4096-bit models, PubChem union ranking for every
+  test molecule'
+val_mrr: 0.833
+lb_score: 0.248
+submitted: true
+notes: 'Setting: kernel m4-arch2-m6 v1; ~42 min + scoring. Offline: gated 0.8330 (model 0.8302) | np proxy np proxy
+  0.6916. Verdict: NO GAIN (equals K5/K6). 6 models (+2 x 4096-bit) lifted offline gated 0.8276->0.8330 (+0.005)
+  but the board stayed at 0.248: offline ensemble gains again do not move the board.'
