@@ -1,0 +1,11 @@
+date: '2026-11-29'
+member: 4
+model_id: spectrum_formula.arch2_pipeline
+version: K13
+change: 'Submission 59135008 (kernel m4-arch2-p16 v1): one more prior-strength step vs K10 (2.0/12)'
+val_mrr: null
+lb_score: 0.266
+submitted: true
+notes: 'Setting: kernel m4-arch2-p16 v1. Offline: np-ex +0.004 [-0.007,+0.016] vs 2.0/12; other libs lower (lab).
+  Verdict: NO GAIN (-0.007 vs K10, within noise): plateau reached. Prior strength curve on the board: 1.0/4 0.248,
+  2.0/12 0.273, 3.0/16 0.266; matches the flat np-examples offline curve. Stop tuning the prior; 2.0/12 is the choice.'
