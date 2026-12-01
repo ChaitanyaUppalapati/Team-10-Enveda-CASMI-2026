@@ -1,0 +1,9 @@
+date: '2026-11-30'
+member: 8
+model_id: ensembles.version9_public_stack
+version: v9
+change: 'Public CASMI 2026 stack (base about 0.47) plus public post-processing layers and four Team 10 stages: NPF family prior, E180X 1.1 changes, FORMULA hedge, DreaMS rescoring'
+val_mrr: null
+lb_score: 0.508
+submitted: true
+notes: 'Team 10 B account; best team public LB at the course cutoff (rank 1600). Inference-only notebook: no run on the frozen validation split, so val_mrr is not measured. Built on public notebooks credited in the notebook CREDITS cell; not derived from the team pipeline (best 0.343, spectra_pooling v10). On the 12-molecule visible run FORMULA fired 0 times and DreaMS crashed and was skipped; the effect of the Team 10 stages on their own was not measured.'

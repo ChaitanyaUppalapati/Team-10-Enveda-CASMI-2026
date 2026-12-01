@@ -1,0 +1,42 @@
+{
+  "version": "1.0.0",
+  "status": "applied",
+  "lam": 0.35,
+  "families": [
+    "Terpenoids",
+    "Shikimates and Phenylpropanoids",
+    "Alkaloids",
+    "Polyketides",
+    "Amino acids and Peptides",
+    "Fatty acids",
+    "Carbohydrates"
+  ],
+  "ln_ratio": {
+    "Terpenoids": -0.612,
+    "Shikimates and Phenylpropanoids": 0.441,
+    "Alkaloids": 0.666,
+    "Polyketides": -0.444,
+    "Amino acids and Peptides": -0.094,
+    "Fatty acids": -0.3,
+    "Carbohydrates": 0.832
+  },
+  "examples_with_family": 204,
+  "example_mix": {
+    "Shikimates and Phenylpropanoids": 63,
+    "Alkaloids": 59,
+    "Terpenoids": 41,
+    "Polyketides": 17,
+    "Amino acids and Peptides": 11,
+    "Fatty acids": 8,
+    "Carbohydrates": 5
+  },
+  "holdout_acc": 0.959,
+  "train": 27000,
+  "train_s": 66.8,
+  "gate_ok": true,
+  "molecules": 400,
+  "changed_lists": 3,
+  "scored": 288,
+  "from_table": 8,
+  "elapsed_s": 67.3
+}
