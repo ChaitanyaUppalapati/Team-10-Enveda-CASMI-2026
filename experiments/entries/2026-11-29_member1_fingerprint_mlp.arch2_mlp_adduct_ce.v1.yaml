@@ -1,0 +1,9 @@
+date: "2026-11-29"
+member: 1
+model_id: "fingerprint_mlp.arch2_mlp_adduct_ce"
+version: "v1"
+change: "Arch 2: FiLM-conditioned contrastive MLP (adduct, collision energy, instrument, ion mode), same-mass hard negatives"
+val_mrr: 0.7522
+lb_score: 0.302
+submitted: true
+notes: "casmi-split-v1 balanced MRR@25. Own first stage 0.7522; team first stage 0.8236; fused with Member 1 weights [0.0, 0.5] -> 0.8346; reranker features used: + member 1 MLPs (+ member 1 MLPs 0.8779 vs + contrastive transformer 0.8754); reranked 0.8754. Submission: reranked+syn, runtime 179.0 min on Kaggle 2x T4. Pipeline: Member 7's v10 + Member 1's two MLPs (one submission for both)."
