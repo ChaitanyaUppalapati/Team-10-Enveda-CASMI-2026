@@ -64,7 +64,7 @@ python experiments/build_log.py         # experiments/entries/*.yaml -> experime
 
 Place competition data under `data/raw/` (see [data/README.md](data/README.md)). Load the fingerprint targets
 anywhere with `casmi.fingerprints.morgan.load_targets(processed_dir)`; row *i* of the matrix is row *i* of
-`index.parquet` (`inchikey14`, `smiles`, `parsed`).
+its own index file, `morgan_r{radius}_{bits}_index.parquet` (`inchikey14`, `smiles`, `parsed`).
 
 ## Results
 
@@ -74,13 +74,29 @@ Best public leaderboard score per member (MRR@25, about 30% of test):
 |---|---|---|
 | 7 | Contrastive peak transformer + line-up reranker + synthetic penalty (v10) | **0.343** |
 | 1 | v10 + Member 1's flag-free MLP retriever (Arch 3) | 0.316 |
-| 7 | Line-up reranker (v7) | 0.281 |
+| 4 | Contrastive ensemble + PubChem union ranking, prior-strength tuned (K10) | 0.273 |
 | 6 | Solo end-to-end pipeline | 0.243 |
 | 8 | PubChem recall + priors | 0.224 |
-| 4 | Dual-branch spectrum + formula network (v4) | 0.217 |
 | 3 | B2 library search (the reference baseline) | 0.146 |
+| 2 | [1D CNN with a COCONUT candidate pool](https://www.kaggle.com/code/yuyaoding/member2-cnn-coconut?scriptVersionId=376105837) | 0.117 |
 
-The team's best is 0.343 against 0.146 for B2.
+The team's best is 0.343 against 0.146 for B2. Every scored submission, per member, is in
+[docs/contribution_table.md](docs/contribution_table.md#leaderboard-submissions-by-member).
+
+Member 1's board tests on top of v10 (same notebook, one change at a time):
+
+| Run | Change from v10 | Public LB |
+|---|---|---|
+| v3 | + flag-free MLP retriever (Arch 3) | 0.316 |
+| v4 control | synthetic enveda-180 structures removed (not demoted); learned reranker sets rank 1; team models only | 0.277 |
+| v4 | the v4 control + Member 1's Arch 4 models | 0.295 |
+| v5.0 | + external-library identity search (GNPS + MassBank) | not submitted |
+
+- Arch 4 adds 0.018 over its matched control, but removing the synthetic structures costs 0.066 against v10. So
+  v10's demotion of those structures (moved to the end of the top 25, never removed) stays in every later run.
+- v5.0 was not submitted. On validation, letting training-library matches set rank 1 cost 0.061 on answers with no
+  training spectra, the group most like the hidden test. v5.0b uses external-library matches only, at a stricter
+  cosine cutoff, and ships only if wrong matches cost little on validation; it is running now.
 
 - **Every run:** one YAML per run in [`experiments/entries/`](experiments/entries/). `python experiments/build_log.py`
   builds `experiments/LOG.md` and the score-over-time chart from them.

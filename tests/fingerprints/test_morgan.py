@@ -29,3 +29,18 @@ def test_compute_save_load_roundtrip(tmp_path):
     assert (m2 == mat).all() and list(i2.inchikey14) == list(idx.inchikey14)
     with pytest.raises(ValueError):
         morgan.compute_targets(df[["smiles"]])
+
+
+def test_each_configuration_keeps_its_own_index(tmp_path):
+    # Regression: a second build (other size, other data) in the same directory used to overwrite the
+    # shared index.parquet, so the first matrix came back under the second build's InChIKey14s.
+    ethanol = pd.DataFrame({"inchikey14": ["LFQSCWFLJHTTHZ"], "smiles": ["CCO"]})
+    benzene = pd.DataFrame({"inchikey14": ["UHOVQNZJYSORNB"], "smiles": ["c1ccccc1"]})
+    morgan.save_targets(*morgan.compute_targets(ethanol, n_bits=2048), tmp_path, n_bits=2048)
+    morgan.save_targets(*morgan.compute_targets(benzene, n_bits=512), tmp_path, n_bits=512)
+    m_big, i_big = morgan.load_targets(tmp_path, n_bits=2048)
+    m_small, i_small = morgan.load_targets(tmp_path, n_bits=512)
+    assert list(i_big.inchikey14) == ["LFQSCWFLJHTTHZ"] and list(i_small.inchikey14) == ["UHOVQNZJYSORNB"]
+    assert (m_big[0] == morgan.morgan_fingerprint("CCO", n_bits=2048)).all()
+    assert (m_small[0] == morgan.morgan_fingerprint("c1ccccc1", n_bits=512)).all()
+    assert morgan.target_paths(tmp_path, n_bits=2048)[1] != morgan.target_paths(tmp_path, n_bits=512)[1]
