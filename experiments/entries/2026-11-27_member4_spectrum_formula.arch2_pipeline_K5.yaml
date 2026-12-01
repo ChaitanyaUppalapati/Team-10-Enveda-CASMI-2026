@@ -1,0 +1,14 @@
+date: '2026-11-27'
+member: 4
+model_id: spectrum_formula.arch2_pipeline
+version: K5
+change: 'Submission 59014107: PubChem union ranking (ensemble logit + 1.0*ln(1+PubMed) + 4*COCONUT) for every test
+  molecule; library gate off'
+val_mrr: null
+lb_score: 0.248
+submitted: true
+notes: 'Setting: kernel m4-arch2-pc v3; index = casmi26-pubchem-index. Offline: local pool-removal val 0.598 (realistic
+  pool 0.520). Verdict: BOARD GAIN +0.027 over best (0.221). First clear board move after the 0.21-0.22 plateau,
+  in the ''inconclusive to clear'' band (0.25 was my ''clear'' line; board noise about +/-0.014). Top-1 differs
+  from the gated version for 21.5% of molecules. Confounded: PubChem channel and no library gate changed together.
+  Local gain +0.08 vs board +0.027 matches the expectation that documented validation answers flatter the prior.'
