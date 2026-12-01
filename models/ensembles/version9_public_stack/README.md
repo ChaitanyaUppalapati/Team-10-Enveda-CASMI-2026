@@ -5,6 +5,15 @@
 Version 9 is built on public CASMI 2026 Kaggle notebooks. It is not derived from the team's own pipeline
 (best 0.343, `models/spectra_pooling/`). The first cell of the notebook, `CREDITS`, names every public source.
 
+## Results
+
+| Split | MRR@25 | Notes |
+|---|---|---|
+| val (frozen split) | not measured | the notebook only runs inference; it was not run on `data/splits/` |
+| Public LB | **0.508** | Team 10 B, rank 1,600 at the course cutoff; screenshot in `results/leaderboard_public_lb.png` |
+
+For comparison, the public base pipeline alone scores about 0.47, and the team's own best pipeline scores 0.343.
+
 ## What is here
 
 | Path | What |
