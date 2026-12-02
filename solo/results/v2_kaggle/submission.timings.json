@@ -1,0 +1,15 @@
+{
+  "device": "cpu",
+  "molecules": 400,
+  "spectra": 1213,
+  "full_25": 400,
+  "seconds": {
+    "load_artifacts": 29.96,
+    "read_and_bin_test": 0.42,
+    "s3_inference": 5.53,
+    "candidates_features_rerank": 26.34,
+    "write_submission": 0.04
+  },
+  "total_seconds": 62.3,
+  "peak_rss_gb": 5.22
+}

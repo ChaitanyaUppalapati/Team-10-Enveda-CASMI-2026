@@ -37,6 +37,20 @@ from casmi_solo.scorer import TOP_K, write_submission  # noqa: E402
 from casmi_solo.spectra import table_to_csr  # noqa: E402
 
 
+def demote_synthetic(top: list[str], tier_of: dict[str, int]) -> list[str]:
+    """v2 synthetic-library rule inside one top-25 list (nothing is dropped, order kept within groups).
+
+    Tier 2 (enveda-180, not natural) goes to the end, rank 1 included. Tier 1 (other non-natural training
+    structures) goes after the unflagged ones on ranks 2-25. See solo/scripts/add_syn_tier.py.
+    """
+    if not top:
+        return top
+    head = [top[0]] if tier_of.get(top[0], 0) < 2 else []
+    rest = top[len(head):]
+    return (head + [k for k in rest if tier_of.get(k, 0) == 0] + [k for k in rest if tier_of.get(k, 0) == 1]
+            + [k for k in top if tier_of.get(k, 0) == 2])
+
+
 def load_library(path: Path) -> Library:
     z = np.load(path, allow_pickle=True)
     m = sp.csr_matrix((z["data"], z["indices"], z["indptr"]), shape=tuple(z["shape"]))
@@ -49,6 +63,7 @@ def main() -> None:
     ap.add_argument("--artifacts", type=Path, required=True)
     ap.add_argument("--out", type=Path, default=Path("submission.csv"))
     ap.add_argument("--device", default=None, help="cpu / cuda / mps (default: best available)")
+    ap.add_argument("--no-demote", action="store_true", help="v1 behaviour: skip the synthetic-library demotion")
     a = ap.parse_args()
     t0 = time.time()
     stamp = lambda msg: print(f"[{(time.time() - t0) / 60:6.1f}m] {msg}", flush=True)  # noqa: E731
@@ -90,6 +105,11 @@ def main() -> None:
     stamp(f"test: {test.molecule_id.nunique()} molecules, {len(test)} spectra")
 
     smiles_of = dict(zip(pool.table.key, pool.table.smiles, strict=True))
+    tier_of = None
+    if not a.no_demote and "syn_tier" in pool.table:
+        t = pool.table.loc[pool.table.syn_tier > 0, ["key", "syn_tier"]]
+        tier_of = dict(zip(t.key, t.syn_tier.astype(int), strict=True))
+    n_demoted = 0
     out = {}
     for mol, idx in pd.Series(rows).groupby(test.molecule_id.to_numpy()):
         i = idx.to_numpy()
@@ -103,8 +123,14 @@ def main() -> None:
                     ranked = f.key.tolist()
                     if len(ranked) >= TOP_K:
                         break
-        out[mol] = [smiles_of[k] for k in ranked[:TOP_K]]
+        top = ranked[:TOP_K]
+        if tier_of is not None:
+            top = demote_synthetic(top, tier_of)
+            n_demoted += int(tier_of.get(ranked[0], 0) == 2) if ranked else 0
+        out[mol] = [smiles_of[k] for k in top]
     stage("candidates_features_rerank")
+    if tier_of is not None:
+        stamp(f"v2 demotion: {n_demoted} molecules had an enveda-180 synthetic structure at rank 1")
     sub = write_submission(out, test.molecule_id.unique(), a.out)
     stage("write_submission")
     n_full = int((sub.smiles.str.count(";") + 1 == TOP_K).sum())
