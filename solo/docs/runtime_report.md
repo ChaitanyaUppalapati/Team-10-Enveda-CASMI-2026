@@ -8,6 +8,9 @@ about **30 seconds** and peaks at **about 4 GB of RAM**, on GPU or CPU. The 9-ho
 margin of more than **1,000×**. The pipeline has already run successfully on Kaggle offline. Its output is
 identical to the local run. It scored **0.243 on the public leaderboard** (submitted 2026-11-27).
 
+**v2 (2026-12-01)** adds the synthetic-library demotion. On Kaggle (CPU) it ran in 62 s with a 5.2 GB peak; see
+`solo/results/v2_kaggle/` for the output and a note on small Kaggle-vs-local differences.
+
 ## What runs at submission time
 
 All heavy work is done beforehand and shipped as one private Kaggle dataset (2.8 GB):

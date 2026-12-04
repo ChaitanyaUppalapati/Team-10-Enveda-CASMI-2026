@@ -1,0 +1,9 @@
+date: 2026-12-01
+member: 6
+model_id: solo.casmi_solo
+version: v2
+change: "v1 + synthetic-library demotion inside each top 25: enveda-180 structures that are not natural products go to the end, other non-natural training structures go behind the rest on ranks 2-25 (rule from Member 7 v9/v10)"
+val_mrr: null               # the rule cannot be tuned on validation, where many answers are enveda-180 structures
+lb_score: 0.243             # public LB, scored 2026-12-01 (same as v1)
+submitted: true
+notes: "Same 25 guesses as v1, reordered; 119 of 400 molecules get a new top-1 locally. Kaggle run (CPU): 62 s, 5.2 GB peak RAM, 400/400 molecules with 25 guesses. Outputs: solo/results/v2_kaggle/."
